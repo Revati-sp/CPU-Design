@@ -9,13 +9,14 @@ simulator runs one clock cycle at a time (fetch, fetch, decode, execute).
 After every instruction it prints the clock cycles, the bus, all registers,
 the ALU, the flags, and RAM in binary, hex and ASCII.
 
-| Program | C source | Result in RAM[0xF2] |
-|---------|----------|---------------------|
-| 1: add two numbers | `c = a + b;` (40 + 25) | `01000001` = 0x41 = **65** = `'A'` |
-| 2: multiply two numbers | `c = a * b;` (8 × 9) | `01001000` = 0x48 = **72** = `'H'` |
+| Program | Written in | Source | Result in RAM[0xF2] |
+|---------|------------|--------|---------------------|
+| 1: add two numbers | C | `c = a + b;` (40 + 25) | `01000001` = 0x41 = **65** = `'A'` |
+| 2: multiply two numbers | assembly | `MUL R0, R1` (8 × 9) | `01001000` = 0x48 = **72** = `'H'` |
 
-Each C program was translated by hand into assembly and then into binary.
-The binary words sit in [src/programs.c](src/programs.c) and are loaded into
+Program 1 was written in C and translated by hand into assembly, then into
+binary. Program 2 was written directly in assembly and encoded by hand into
+binary. The binary words sit in [src/programs.c](src/programs.c) and are loaded into
 RAM before the program runs.
 
 Report (diagrams, ISA table, traces, team contributions):
@@ -60,7 +61,7 @@ cc -std=c99 src/*.c -o minicpu
 | `./minicpu mul` | Program 2 only |
 | `./minicpu isa` | architecture diagram and ISA table only |
 | `make test` | run the automated tests (64 checks) |
-| `make check-c` | compile and run the original C programs natively (prints `c = 65`, `c = 72`) |
+| `make check-c` | compile and run Program 1's C source natively (prints `c = 65`) |
 | `make traces` | save the output to `output/` |
 | `make zip` | build the submission zip `MiniCPU-8.zip` |
 | `make clean` | remove build files |
@@ -106,7 +107,7 @@ and ASCII. A `*` marks a value the instruction changed.
 │   └── main.c                   command line; runs the clock, prints each instruction
 ├── programs/
 │   ├── add.c                    Program 1 in C
-│   └── multiply.c               Program 2 in C
+│   └── multiply.asm             Program 2 in assembly
 ├── tests/
 │   └── test_cpu.c               automated tests (make test)
 ├── output/                      saved simulator output (make traces)
@@ -159,7 +160,7 @@ Z = 1 when the result is 0; N = bit 7 of the result. Arithmetic wraps modulo 256
 | Member | Area | Contribution |
 |--------|------|--------------|
 | Revati Dharmadhikari | ISA, ALU & Program 1 | Designed the instruction format and opcode map (`src/isa.h`, `src/isa.c`) and wrote the ALU with Z/N flags (`alu_compute()`). Wrote Program 1 (`programs/add.c`) and its hand translation to binary. Wrote the automated tests (`tests/test_cpu.c`) and the ISA section of the report. |
-| Renuka Patwari | RAM, bus & Program 2 | Wrote the RAM, the system bus and the program loader (`bus_read()`, `bus_write()`, `program_load()`). Wrote Program 2 (`programs/multiply.c`), its hand translation, and the RAM display in binary/hex/ASCII (`show_ram()`). Drew the CPU–Bus–RAM diagram and wrote the architecture and program sections of the report. |
+| Renuka Patwari | RAM, bus & Program 2 | Wrote the RAM, the system bus and the program loader (`bus_read()`, `bus_write()`, `program_load()`). Wrote Program 2 in assembly (`programs/multiply.asm`), its hand encoding to binary, and the RAM display in binary/hex/ASCII (`show_ram()`). Drew the CPU–Bus–RAM diagram and wrote the architecture and program sections of the report. |
 | Atharva Mokashi | CPU, clock & trace | Wrote the CPU control unit and clock: fetch-decode-execute, instruction execution and fault checks (`cpu_clock_tick()`, `execute()`). Wrote the per-cycle trace of bus, registers, ALU and flags (`show_instruction()`, `src/main.c`), the Makefile and this README. Drew the clock diagram and wrote the code, clock and how-to-run sections of the report. |
 
 ## Rebuilding the Report (Git repository only)

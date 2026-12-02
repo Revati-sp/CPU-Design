@@ -134,25 +134,31 @@ void show_isa_table(void)
 }
 
 /* ======================================================================= */
-/* Program: C source and hand translation                                  */
+/* Program: source (C or assembly) and hand translation                    */
 /* ======================================================================= */
 void show_program(const Program *p)
 {
-    int i;
+    int i, is_c;
 
     printf("%s\n", LINE);
     printf(" PROGRAM : %s\n", p->title);
     printf("%s\n", LINE);
 
-    printf("[1] C SOURCE  (%s)\n\n", p->c_file);
-    for (i = 0; p->c_source[i]; i++) {
-        if (p->c_source[i][0])
-            printf("      %s", p->c_source[i]);
+    is_c = (p->lang[0] == 'C');
+
+    printf("[1] %s SOURCE  (%s)\n\n", p->lang, p->src_file);
+    for (i = 0; p->source[i]; i++) {
+        if (p->source[i][0])
+            printf("      %s", p->source[i]);
         printf("\n");
     }
 
-    printf("\n[2] HAND TRANSLATION  C -> ASSEMBLY -> BINARY  (words loaded into RAM, high byte first)\n\n");
-    printf("  ADDR  BINARY (oooo aa bb iiiiiiii)  HEX     ASSEMBLY           C MEANING\n");
+    if (is_c)
+        printf("\n[2] HAND TRANSLATION  C -> ASSEMBLY -> BINARY  (words loaded into RAM, high byte first)\n\n");
+    else
+        printf("\n[2] HAND TRANSLATION  ASSEMBLY -> BINARY  (words loaded into RAM, high byte first)\n\n");
+    printf("  ADDR  BINARY (oooo aa bb iiiiiiii)  HEX     ASSEMBLY           %s\n",
+           is_c ? "C MEANING" : "MEANING");
     printf("  ----  ----------------------------  ------  -----------------  --------------\n");
     for (i = 0; i < p->code_len; i++) {
         u16 w = p->code[i];
@@ -160,9 +166,9 @@ void show_program(const Program *p)
         print_fields(w);
         printf("           0x%04X  ", w);
         spaces(19 - disassemble(w));
-        printf("%s\n", p->c_meaning[i]);
+        printf("%s\n", p->meaning[i]);
     }
-    printf("\n  ADDR  BINARY    HEX   DEC  C VARIABLE\n");
+    printf("\n  ADDR  BINARY    HEX   DEC  %s\n", is_c ? "C VARIABLE" : "VARIABLE");
     printf("  ----  --------  ----  ---  ----------\n");
     for (i = 0; i < p->data_len; i++) {
         printf("  0x%02X  ", p->data[i].addr);
@@ -176,7 +182,7 @@ void show_program(const Program *p)
 /* RAM block: code area (left) and data area (right)                       */
 /* ======================================================================= */
 
-/* Name of the C variable stored at addr, or "" */
+/* Name of the variable stored at addr, or "" */
 static const char *var_name(const Program *p, int addr)
 {
     int i;

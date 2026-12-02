@@ -4,7 +4,7 @@
 #   make run        run both programs (full trace)
 #   make test       build and run the automated tests
 #   make traces     save the traces to output/
-#   make check-c    compile and run the original C programs natively
+#   make check-c    compile and run the original C program (add.c) natively
 #   make zip        create the submission zip
 #   make clean      remove build files
 
@@ -42,7 +42,6 @@ traces: minicpu
 check-c:
 	@mkdir -p build
 	$(CC) $(CFLAGS) programs/add.c -o build/add && ./build/add
-	$(CC) $(CFLAGS) programs/multiply.c -o build/multiply && ./build/multiply
 
 # the zip unpacks into one folder, MiniCPU-8/
 zip: traces
