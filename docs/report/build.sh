@@ -25,7 +25,7 @@ make -s minicpu build/test_cpu
 ./build/test_cpu | tail -n 1 > "$OUT/tests.txt"
 
 # ---- 2. code excerpts -------------------------------------------------
-cp programs/add.c programs/multiply.c "$OUT/"
+cp programs/add.c programs/multiply.asm "$OUT/"
 # the four hardware structs (RAM, Bus, ALU, CPU) from machine.h
 awk '/^typedef struct {/{f=1} f{print} f && /^} [A-Za-z]+;/{f=0; print ""}' src/machine.h > "$OUT/machine_structs.txt"
 # cpu_clock_tick() and bus_read()/bus_write() from machine.c
@@ -45,6 +45,11 @@ function code(file,    line, incom, out) {
     incom = 0
     while ((getline line < file) > 0) {
         line = esc(line)
+        if (file ~ /\.asm$/) {             # assembly: grey from the semicolon on
+            sub(/;.*$/, "<span class=\"cm\">&</span>", line)
+            print line
+            continue
+        }
         if (incom) {
             if (line ~ /\*\//) { sub(/^.*\*\//, "<span class=\"cm\">&</span>", line); incom = 0 }
             else line = "<span class=\"cm\">" line "</span>"

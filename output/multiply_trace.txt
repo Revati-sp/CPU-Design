@@ -1,25 +1,27 @@
 ==========================================================================================
  PROGRAM : MULTIPLY two numbers  (c = a * b)
 ==========================================================================================
-[1] C SOURCE  (programs/multiply.c)
+[1] ASSEMBLY SOURCE  (programs/multiply.asm)
 
-      unsigned char a = 8;    /* RAM[0xF0] */
-      unsigned char b = 9;    /* RAM[0xF1] */
-      unsigned char c;        /* RAM[0xF2] */
+      ; data:  0xF0 a = 8    0xF1 b = 9    0xF2 c = 0
 
-      c = a * b;              /* c = 72    */
+      LOAD  R0, [0xF0]        ; R0 <- a
+      LOAD  R1, [0xF1]        ; R1 <- b
+      MUL   R0, R1            ; R0 <- R0 * R1
+      STORE R0, [0xF2]        ; c  <- R0
+      HALT                    ; stop the clock
 
-[2] HAND TRANSLATION  C -> ASSEMBLY -> BINARY  (words loaded into RAM, high byte first)
+[2] HAND TRANSLATION  ASSEMBLY -> BINARY  (words loaded into RAM, high byte first)
 
-  ADDR  BINARY (oooo aa bb iiiiiiii)  HEX     ASSEMBLY           C MEANING
+  ADDR  BINARY (oooo aa bb iiiiiiii)  HEX     ASSEMBLY           MEANING
   ----  ----------------------------  ------  -----------------  --------------
-  0x00  0010 00 00 11110000           0x20F0  LOAD  R0, [0xF0]   R0 = a
-  0x02  0010 01 00 11110001           0x24F1  LOAD  R1, [0xF1]   R1 = b
-  0x04  0111 00 01 00000000           0x7100  MUL   R0, R1       R0 = a * b
-  0x06  0011 00 00 11110010           0x30F2  STORE R0, [0xF2]   c = R0
-  0x08  1111 00 00 00000000           0xF000  HALT               end of program
+  0x00  0010 00 00 11110000           0x20F0  LOAD  R0, [0xF0]   R0 <- a
+  0x02  0010 01 00 11110001           0x24F1  LOAD  R1, [0xF1]   R1 <- b
+  0x04  0111 00 01 00000000           0x7100  MUL   R0, R1       R0 <- R0 * R1
+  0x06  0011 00 00 11110010           0x30F2  STORE R0, [0xF2]   c  <- R0
+  0x08  1111 00 00 00000000           0xF000  HALT               stop the clock
 
-  ADDR  BINARY    HEX   DEC  C VARIABLE
+  ADDR  BINARY    HEX   DEC  VARIABLE
   ----  --------  ----  ---  ----------
   0xF0  00001000  0x08    8  a
   0xF1  00001001  0x09    9  b

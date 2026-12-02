@@ -86,9 +86,9 @@
 
   <div class="tcap" style="margin-top:22pt">Table 3. Results (from the simulator run)</div>
   <table class="box">
-    <tr><th>Program (C → hand-translated binary)</th><th>Result in RAM[0xF2]</th><th class="c">Status</th></tr>
-    <tr><td>1: c = a + b &nbsp;(40 + 25)</td><td class="m">01000001 = 0x41 = 65 = 'A'</td><td class="c pass"><!--@text:add_status--></td></tr>
-    <tr><td>2: c = a * b &nbsp;(8 × 9)</td><td class="m">01001000 = 0x48 = 72 = 'H'</td><td class="c pass"><!--@text:mul_status--></td></tr>
+    <tr><th>Program (hand-translated to binary)</th><th>Result in RAM[0xF2]</th><th class="c">Status</th></tr>
+    <tr><td>1: c = a + b &nbsp;(40 + 25), written in C</td><td class="m">01000001 = 0x41 = 65 = 'A'</td><td class="c pass"><!--@text:add_status--></td></tr>
+    <tr><td>2: c = a * b &nbsp;(8 × 9), written in assembly</td><td class="m">01001000 = 0x48 = 72 = 'H'</td><td class="c pass"><!--@text:mul_status--></td></tr>
     <tr><td>Automated tests (make test)</td><td class="m"><!--@text:tests--></td><td class="c pass">PASS</td></tr>
   </table>
 </div>
@@ -412,16 +412,16 @@
 <!-- ======================================================= 6. PROGRAM 2 -->
 <section>
 <h1>6. Program 2 — Multiply Two Numbers (c = a * b)</h1>
-<!--@code:multiply.c-->
-<p class="note">Listing 8. C source (programs/multiply.c)</p>
+<!--@code:multiply.asm-->
+<p class="note">Listing 8. Assembly source (programs/multiply.asm)</p>
 
-<div class="tcap">Table 10. Hand translation: C → assembly → binary (src/programs.c)</div>
+<div class="tcap">Table 10. Hand encoding: assembly → binary (src/programs.c)</div>
 <table>
-  <tr><th>Addr</th><th>Binary (oooo aa bb iiiiiiii)</th><th>Hex</th><th>Assembly</th><th>C meaning</th></tr>
-  <tr><td class="m">0x00</td><td class="m">0010 00 00 11110000</td><td class="m">0x20F0</td><td class="m">LOAD  R0, [0xF0]</td><td class="m">R0 = a</td></tr>
-  <tr><td class="m">0x02</td><td class="m">0010 01 00 11110001</td><td class="m">0x24F1</td><td class="m">LOAD  R1, [0xF1]</td><td class="m">R1 = b</td></tr>
-  <tr><td class="m">0x04</td><td class="m">0111 00 01 00000000</td><td class="m">0x7100</td><td class="m">MUL   R0, R1</td><td class="m">R0 = a * b</td></tr>
-  <tr><td class="m">0x06</td><td class="m">0011 00 00 11110010</td><td class="m">0x30F2</td><td class="m">STORE R0, [0xF2]</td><td class="m">c = R0</td></tr>
+  <tr><th>Addr</th><th>Binary (oooo aa bb iiiiiiii)</th><th>Hex</th><th>Assembly</th><th>Meaning</th></tr>
+  <tr><td class="m">0x00</td><td class="m">0010 00 00 11110000</td><td class="m">0x20F0</td><td class="m">LOAD  R0, [0xF0]</td><td class="m">R0 ← a</td></tr>
+  <tr><td class="m">0x02</td><td class="m">0010 01 00 11110001</td><td class="m">0x24F1</td><td class="m">LOAD  R1, [0xF1]</td><td class="m">R1 ← b</td></tr>
+  <tr><td class="m">0x04</td><td class="m">0111 00 01 00000000</td><td class="m">0x7100</td><td class="m">MUL   R0, R1</td><td class="m">R0 ← R0 * R1</td></tr>
+  <tr><td class="m">0x06</td><td class="m">0011 00 00 11110010</td><td class="m">0x30F2</td><td class="m">STORE R0, [0xF2]</td><td class="m">c ← R0</td></tr>
   <tr><td class="m">0x08</td><td class="m">1111 00 00 00000000</td><td class="m">0xF000</td><td class="m">HALT</td><td class="m">end</td></tr>
 </table>
 <p class="note">Data loaded with the code: 0xF0 = 00001000 (a = 8), 0xF1 = 00001001 (b = 9), 0xF2 = 00000000 (c).</p>
@@ -444,7 +444,7 @@
   <tr><td class="m">./minicpu mul</td><td>Program 2 only</td></tr>
   <tr><td class="m">./minicpu isa</td><td>architecture and ISA table only</td></tr>
   <tr><td class="m">make test</td><td>automated tests (<!--@text:tests-->)</td></tr>
-  <tr><td class="m">make check-c</td><td>compiles programs/add.c and multiply.c natively → <span class="m">c = 65</span>, <span class="m">c = 72</span></td></tr>
+  <tr><td class="m">make check-c</td><td>compiles programs/add.c natively → <span class="m">c = 65</span></td></tr>
   <tr><td class="m">make traces</td><td>saves the console output to <span class="m">output/</span></td></tr>
   <tr><td class="m">cc -std=c99 src/*.c -o minicpu</td><td>build without make</td></tr>
 </table>
@@ -457,7 +457,7 @@
   <tr><td class="m">src/programs.h, src/programs.c</td><td>hand-encoded binary of both programs, loader</td></tr>
   <tr><td class="m">src/display.h, src/display.c</td><td>all printing (only file that uses <span class="m">printf</span>)</td></tr>
   <tr><td class="m">src/main.c</td><td>command line, runs the clock, prints each instruction</td></tr>
-  <tr><td class="m">programs/add.c, programs/multiply.c</td><td>original C programs</td></tr>
+  <tr><td class="m">programs/add.c, programs/multiply.asm</td><td>Program 1 in C, Program 2 in assembly</td></tr>
   <tr><td class="m">tests/test_cpu.c</td><td>automated tests</td></tr>
   <tr><td class="m">output/*.txt</td><td>saved console output</td></tr>
 </table>
@@ -478,7 +478,7 @@
   <tr>
     <td><b>Renuka Patwari</b></td><td>RAM, bus &amp; Program 2</td>
     <td>Wrote the RAM, the system bus and the program loader (<span class="m">ram_clear()</span>, <span class="m">bus_read()</span>, <span class="m">bus_write()</span>, <span class="m">program_load()</span>).
-        Wrote Program 2 (<span class="m">programs/multiply.c</span>) and its hand translation, plus the RAM display in binary, hex and ASCII (<span class="m">show_ram()</span> in <span class="m">src/display.c</span>).
+        Wrote Program 2 in assembly (<span class="m">programs/multiply.asm</span>) and encoded it by hand to binary, plus the RAM display in binary, hex and ASCII (<span class="m">show_ram()</span> in <span class="m">src/display.c</span>).
         Drew Figure 1 (CPU–Bus–RAM) and wrote Sections 1, 5 and 6 of this report.</td>
   </tr>
   <tr>
