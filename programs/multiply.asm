@@ -1,13 +1,12 @@
-; Program 2 -- multiply two numbers:  c = a * b  (8 * 9 = 72)
+; Program 2: c = a * b  (8 * 9 = 72)
 ;
-; Written directly in MiniCPU-8 assembly, then encoded BY HAND into the
-; 16-bit binary words in src/programs.c (PROGRAM_MUL).
-; Word format: oooo aa bb iiiiiiii  (opcode, ra, rb, imm8/addr8).
+; Written straight in assembly, no C version. Encoded by hand into
+; PROGRAM_MUL in src/programs.c (format oooo aa bb iiiiiiii).
 ;
-; Data, loaded into RAM before the run:
+; Data loaded before it runs:
 ;     0xF0  a = 8
 ;     0xF1  b = 9
-;     0xF2  c = 0    (result)
+;     0xF2  c = 0    (answer goes here)
 
         LOAD  R0, [0xF0]        ; 0x00  R0 <- a
         LOAD  R1, [0xF1]        ; 0x02  R1 <- b

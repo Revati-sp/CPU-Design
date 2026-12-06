@@ -1,0 +1,3054 @@
+==========================================================================================
+ PROGRAM : RECURSIVE FACTORIAL  (result = factorial(5))
+==========================================================================================
+[1] C SOURCE  (programs/factorial.c)
+
+      unsigned char result;                     /* RAM[0xF0] */
+
+      unsigned char factorial(unsigned char n)  /* n in R0   */
+      {
+          if (n == 0)
+              return 1;
+          return n * factorial(n - 1);
+      }
+
+      result = factorial(5);                    /* in main() */
+
+[2] HAND TRANSLATION  C -> ASSEMBLY -> BINARY  (words loaded into RAM, high byte first)
+
+  ADDR  BINARY (oooo aa bb iiiiiiii)  HEX     ASSEMBLY           C MEANING
+  ----  ----------------------------  ------  -----------------  --------------
+  0x00  0001 00 00 00000101           0x1005  LDI   R0, 5        main: n = 5
+  0x02  1110 00 10 00001000           0xE208  CALL  0x08         R0 = factorial(5)
+  0x04  0011 00 00 11110000           0x30F0  STORE R0, [0xF0]   result = R0
+  0x06  1111 00 00 00000000           0xF000  HALT               return 0;
+  0x08  0001 01 00 00000000           0x1400  LDI   R1, 0        factorial: R1 = 0
+  0x0A  1010 00 01 00000000           0xA100  CMP   R0, R1       if (n == 0)
+  0x0C  1100 00 00 00011010           0xC01A  JZ    0x1A           goto base_case
+  0x0E  1110 00 00 00000000           0xE000  PUSH  R0           save n on the stack
+  0x10  1001 00 00 00000000           0x9000  DEC   R0           n - 1
+  0x12  1110 00 10 00001000           0xE208  CALL  0x08         R0 = factorial(n - 1)
+  0x14  1110 01 01 00000000           0xE500  POP   R1           R1 = saved n
+  0x16  0111 00 01 00000000           0x7100  MUL   R0, R1       R0 = factorial(n-1) * n
+  0x18  1110 00 11 00000000           0xE300  RET                return R0
+  0x1A  0001 00 00 00000001           0x1001  LDI   R0, 1        base_case: return 1
+  0x1C  1110 00 11 00000000           0xE300  RET                return R0
+
+  ADDR  BINARY    HEX   DEC  C VARIABLE
+  ----  --------  ----  ---  ----------
+  0xF0  00000000  0x00    0  result
+
+  [3] RAM AFTER LOADING  (before execution)
+  CODE AREA                             STACK + DATA AREA  (SP = 0xF0)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000000  00    .
+  0x05  11110000  F0    .               0xE9  00000000  00    .
+  0x06  11110000  F0    .               0xEA  00000000  00    .
+  0x07  00000000  00    .               0xEB  00000000  00    .
+  0x08  00010100  14    .               0xEC  00000000  00    .
+  0x09  00000000  00    .               0xED  00000000  00    .
+  0x0A  10100001  A1    .               0xEE  00000000  00    .
+  0x0B  00000000  00    .               0xEF  00000000  00    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+[4] EXECUTION  (fetch-decode-execute, 4 clock cycles per instruction)
+    '*' = changed by this instruction
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 1 | PC = 0x00 | IR = 0001 00 00 00000101 = 0x1005 | LDI   R0, 5
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  001  FETCH         READ   0x00  0x10   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  002  FETCH         READ   0x01  0x05   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  003  DECODE        IDLE   ----  ----   opcode=0001 (LDI)  ra=00  rb=00  imm8=00000101
+  004  EXECUTE       IDLE   ----  ----   R0 <- imm8 (5)
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00000010         0x02*          R0 = 00000101  0x05    5*
+    IR  = 0001000000000101 0x1005*        R1 = 00000000  0x00    0
+    MAR = 00000001         0x01*          R2 = 00000000  0x00    0
+    MDR = 00000101         0x05*          R3 = 00000000  0x00    0
+    SP  = 11110000         0xF0
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 4 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xF0)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000000  00    .
+  0x05  11110000  F0    .               0xE9  00000000  00    .
+  0x06  11110000  F0    .               0xEA  00000000  00    .
+  0x07  00000000  00    .               0xEB  00000000  00    .
+  0x08  00010100  14    .               0xEC  00000000  00    .
+  0x09  00000000  00    .               0xED  00000000  00    .
+  0x0A  10100001  A1    .               0xEE  00000000  00    .
+  0x0B  00000000  00    .               0xEF  00000000  00    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 2 | PC = 0x02 | IR = 1110 00 10 00001000 = 0xE208 | CALL  0x08
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  005  FETCH         READ   0x02  0xE2   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  006  FETCH         READ   0x03  0x08   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  007  DECODE        IDLE   ----  ----   opcode=1110 (CALL)  ra=00  rb=10  imm8=00001000
+  008  EXECUTE       WRITE  0xEF  0x04   SP--, MAR<-SP, MDR<-PC, RAM[MAR]<-MDR, PC<-0x08
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00001000         0x08*          R0 = 00000101  0x05    5
+    IR  = 1110001000001000 0xE208*        R1 = 00000000  0x00    0
+    MAR = 11101111         0xEF*          R2 = 00000000  0x00    0
+    MDR = 00000100         0x04*          R3 = 00000000  0x00    0
+    SP  = 11101111         0xEF*
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 8 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xEF)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000000  00    .
+  0x05  11110000  F0    .               0xE9  00000000  00    .
+  0x06  11110000  F0    .               0xEA  00000000  00    .
+  0x07  00000000  00    .               0xEB  00000000  00    .
+  0x08  00010100  14    .               0xEC  00000000  00    .
+  0x09  00000000  00    .               0xED  00000000  00    .
+  0x0A  10100001  A1    .               0xEE  00000000  00    .
+  0x0B  00000000  00    .               0xEF  00000100  04*   .   <- SP
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 3 | PC = 0x08 | IR = 0001 01 00 00000000 = 0x1400 | LDI   R1, 0
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  009  FETCH         READ   0x08  0x14   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  010  FETCH         READ   0x09  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  011  DECODE        IDLE   ----  ----   opcode=0001 (LDI)  ra=01  rb=00  imm8=00000000
+  012  EXECUTE       IDLE   ----  ----   R1 <- imm8 (0)
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00001010         0x0A*          R0 = 00000101  0x05    5
+    IR  = 0001010000000000 0x1400*        R1 = 00000000  0x00    0
+    MAR = 00001001         0x09*          R2 = 00000000  0x00    0
+    MDR = 00000000         0x00*          R3 = 00000000  0x00    0
+    SP  = 11101111         0xEF
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 12 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xEF)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000000  00    .
+  0x05  11110000  F0    .               0xE9  00000000  00    .
+  0x06  11110000  F0    .               0xEA  00000000  00    .
+  0x07  00000000  00    .               0xEB  00000000  00    .
+  0x08  00010100  14    .               0xEC  00000000  00    .
+  0x09  00000000  00    .               0xED  00000000  00    .
+  0x0A  10100001  A1    .               0xEE  00000000  00    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .   <- SP
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 4 | PC = 0x0A | IR = 1010 00 01 00000000 = 0xA100 | CMP   R0, R1
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  013  FETCH         READ   0x0A  0xA1   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  014  FETCH         READ   0x0B  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  015  DECODE        IDLE   ----  ----   opcode=1010 (CMP)  ra=00  rb=01  imm8=00000000
+  016  EXECUTE       IDLE   ----  ----   ALU: R0 - R1; update Z N only
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00001100         0x0C*          R0 = 00000101  0x05    5
+    IR  = 1010000100000000 0xA100*        R1 = 00000000  0x00    0
+    MAR = 00001011         0x0B*          R2 = 00000000  0x00    0
+    MDR = 00000000         0x00           R3 = 00000000  0x00    0
+    SP  = 11101111         0xEF
+  ALU   : CMP  A = 00000101 (5) - B = 00000000 (0) -> Y = 00000101 (5)  [discarded]
+  FLAGS : Z = 0   N = 0      CLOCK: 16 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xEF)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000000  00    .
+  0x05  11110000  F0    .               0xE9  00000000  00    .
+  0x06  11110000  F0    .               0xEA  00000000  00    .
+  0x07  00000000  00    .               0xEB  00000000  00    .
+  0x08  00010100  14    .               0xEC  00000000  00    .
+  0x09  00000000  00    .               0xED  00000000  00    .
+  0x0A  10100001  A1    .               0xEE  00000000  00    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .   <- SP
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 5 | PC = 0x0C | IR = 1100 00 00 00011010 = 0xC01A | JZ    0x1A
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  017  FETCH         READ   0x0C  0xC0   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  018  FETCH         READ   0x0D  0x1A   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  019  DECODE        IDLE   ----  ----   opcode=1100 (JZ)  ra=00  rb=00  imm8=00011010
+  020  EXECUTE       IDLE   ----  ----   Z=0 -> no jump (target 0x1A)
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00001110         0x0E*          R0 = 00000101  0x05    5
+    IR  = 1100000000011010 0xC01A*        R1 = 00000000  0x00    0
+    MAR = 00001101         0x0D*          R2 = 00000000  0x00    0
+    MDR = 00011010         0x1A*          R3 = 00000000  0x00    0
+    SP  = 11101111         0xEF
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 20 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xEF)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000000  00    .
+  0x05  11110000  F0    .               0xE9  00000000  00    .
+  0x06  11110000  F0    .               0xEA  00000000  00    .
+  0x07  00000000  00    .               0xEB  00000000  00    .
+  0x08  00010100  14    .               0xEC  00000000  00    .
+  0x09  00000000  00    .               0xED  00000000  00    .
+  0x0A  10100001  A1    .               0xEE  00000000  00    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .   <- SP
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 6 | PC = 0x0E | IR = 1110 00 00 00000000 = 0xE000 | PUSH  R0
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  021  FETCH         READ   0x0E  0xE0   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  022  FETCH         READ   0x0F  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  023  DECODE        IDLE   ----  ----   opcode=1110 (PUSH)  ra=00  rb=00  imm8=00000000
+  024  EXECUTE       WRITE  0xEE  0x05   SP--, MAR<-SP, MDR<-R0, RAM[MAR]<-MDR
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00010000         0x10*          R0 = 00000101  0x05    5
+    IR  = 1110000000000000 0xE000*        R1 = 00000000  0x00    0
+    MAR = 11101110         0xEE*          R2 = 00000000  0x00    0
+    MDR = 00000101         0x05*          R3 = 00000000  0x00    0
+    SP  = 11101110         0xEE*
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 24 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xEE)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000000  00    .
+  0x05  11110000  F0    .               0xE9  00000000  00    .
+  0x06  11110000  F0    .               0xEA  00000000  00    .
+  0x07  00000000  00    .               0xEB  00000000  00    .
+  0x08  00010100  14    .               0xEC  00000000  00    .
+  0x09  00000000  00    .               0xED  00000000  00    .
+  0x0A  10100001  A1    .               0xEE  00000101  05*   .   <- SP
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 7 | PC = 0x10 | IR = 1001 00 00 00000000 = 0x9000 | DEC   R0
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  025  FETCH         READ   0x10  0x90   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  026  FETCH         READ   0x11  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  027  DECODE        IDLE   ----  ----   opcode=1001 (DEC)  ra=00  rb=00  imm8=00000000
+  028  EXECUTE       IDLE   ----  ----   ALU: R0 <- R0 - 1; update Z N
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00010010         0x12*          R0 = 00000100  0x04    4*
+    IR  = 1001000000000000 0x9000*        R1 = 00000000  0x00    0
+    MAR = 00010001         0x11*          R2 = 00000000  0x00    0
+    MDR = 00000000         0x00*          R3 = 00000000  0x00    0
+    SP  = 11101110         0xEE
+  ALU   : DEC  A = 00000101 (5) - B = 00000001 (1) -> Y = 00000100 (4)
+  FLAGS : Z = 0   N = 0      CLOCK: 28 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xEE)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000000  00    .
+  0x05  11110000  F0    .               0xE9  00000000  00    .
+  0x06  11110000  F0    .               0xEA  00000000  00    .
+  0x07  00000000  00    .               0xEB  00000000  00    .
+  0x08  00010100  14    .               0xEC  00000000  00    .
+  0x09  00000000  00    .               0xED  00000000  00    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .   <- SP
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 8 | PC = 0x12 | IR = 1110 00 10 00001000 = 0xE208 | CALL  0x08
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  029  FETCH         READ   0x12  0xE2   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  030  FETCH         READ   0x13  0x08   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  031  DECODE        IDLE   ----  ----   opcode=1110 (CALL)  ra=00  rb=10  imm8=00001000
+  032  EXECUTE       WRITE  0xED  0x14   SP--, MAR<-SP, MDR<-PC, RAM[MAR]<-MDR, PC<-0x08
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00001000         0x08*          R0 = 00000100  0x04    4
+    IR  = 1110001000001000 0xE208*        R1 = 00000000  0x00    0
+    MAR = 11101101         0xED*          R2 = 00000000  0x00    0
+    MDR = 00010100         0x14*          R3 = 00000000  0x00    0
+    SP  = 11101101         0xED*
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 32 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xED)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000000  00    .
+  0x05  11110000  F0    .               0xE9  00000000  00    .
+  0x06  11110000  F0    .               0xEA  00000000  00    .
+  0x07  00000000  00    .               0xEB  00000000  00    .
+  0x08  00010100  14    .               0xEC  00000000  00    .
+  0x09  00000000  00    .               0xED  00010100  14*   .   <- SP
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 9 | PC = 0x08 | IR = 0001 01 00 00000000 = 0x1400 | LDI   R1, 0
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  033  FETCH         READ   0x08  0x14   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  034  FETCH         READ   0x09  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  035  DECODE        IDLE   ----  ----   opcode=0001 (LDI)  ra=01  rb=00  imm8=00000000
+  036  EXECUTE       IDLE   ----  ----   R1 <- imm8 (0)
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00001010         0x0A*          R0 = 00000100  0x04    4
+    IR  = 0001010000000000 0x1400*        R1 = 00000000  0x00    0
+    MAR = 00001001         0x09*          R2 = 00000000  0x00    0
+    MDR = 00000000         0x00*          R3 = 00000000  0x00    0
+    SP  = 11101101         0xED
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 36 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xED)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000000  00    .
+  0x05  11110000  F0    .               0xE9  00000000  00    .
+  0x06  11110000  F0    .               0xEA  00000000  00    .
+  0x07  00000000  00    .               0xEB  00000000  00    .
+  0x08  00010100  14    .               0xEC  00000000  00    .
+  0x09  00000000  00    .               0xED  00010100  14    .   <- SP
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 10 | PC = 0x0A | IR = 1010 00 01 00000000 = 0xA100 | CMP   R0, R1
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  037  FETCH         READ   0x0A  0xA1   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  038  FETCH         READ   0x0B  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  039  DECODE        IDLE   ----  ----   opcode=1010 (CMP)  ra=00  rb=01  imm8=00000000
+  040  EXECUTE       IDLE   ----  ----   ALU: R0 - R1; update Z N only
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00001100         0x0C*          R0 = 00000100  0x04    4
+    IR  = 1010000100000000 0xA100*        R1 = 00000000  0x00    0
+    MAR = 00001011         0x0B*          R2 = 00000000  0x00    0
+    MDR = 00000000         0x00           R3 = 00000000  0x00    0
+    SP  = 11101101         0xED
+  ALU   : CMP  A = 00000100 (4) - B = 00000000 (0) -> Y = 00000100 (4)  [discarded]
+  FLAGS : Z = 0   N = 0      CLOCK: 40 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xED)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000000  00    .
+  0x05  11110000  F0    .               0xE9  00000000  00    .
+  0x06  11110000  F0    .               0xEA  00000000  00    .
+  0x07  00000000  00    .               0xEB  00000000  00    .
+  0x08  00010100  14    .               0xEC  00000000  00    .
+  0x09  00000000  00    .               0xED  00010100  14    .   <- SP
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 11 | PC = 0x0C | IR = 1100 00 00 00011010 = 0xC01A | JZ    0x1A
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  041  FETCH         READ   0x0C  0xC0   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  042  FETCH         READ   0x0D  0x1A   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  043  DECODE        IDLE   ----  ----   opcode=1100 (JZ)  ra=00  rb=00  imm8=00011010
+  044  EXECUTE       IDLE   ----  ----   Z=0 -> no jump (target 0x1A)
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00001110         0x0E*          R0 = 00000100  0x04    4
+    IR  = 1100000000011010 0xC01A*        R1 = 00000000  0x00    0
+    MAR = 00001101         0x0D*          R2 = 00000000  0x00    0
+    MDR = 00011010         0x1A*          R3 = 00000000  0x00    0
+    SP  = 11101101         0xED
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 44 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xED)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000000  00    .
+  0x05  11110000  F0    .               0xE9  00000000  00    .
+  0x06  11110000  F0    .               0xEA  00000000  00    .
+  0x07  00000000  00    .               0xEB  00000000  00    .
+  0x08  00010100  14    .               0xEC  00000000  00    .
+  0x09  00000000  00    .               0xED  00010100  14    .   <- SP
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 12 | PC = 0x0E | IR = 1110 00 00 00000000 = 0xE000 | PUSH  R0
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  045  FETCH         READ   0x0E  0xE0   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  046  FETCH         READ   0x0F  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  047  DECODE        IDLE   ----  ----   opcode=1110 (PUSH)  ra=00  rb=00  imm8=00000000
+  048  EXECUTE       WRITE  0xEC  0x04   SP--, MAR<-SP, MDR<-R0, RAM[MAR]<-MDR
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00010000         0x10*          R0 = 00000100  0x04    4
+    IR  = 1110000000000000 0xE000*        R1 = 00000000  0x00    0
+    MAR = 11101100         0xEC*          R2 = 00000000  0x00    0
+    MDR = 00000100         0x04*          R3 = 00000000  0x00    0
+    SP  = 11101100         0xEC*
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 48 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xEC)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000000  00    .
+  0x05  11110000  F0    .               0xE9  00000000  00    .
+  0x06  11110000  F0    .               0xEA  00000000  00    .
+  0x07  00000000  00    .               0xEB  00000000  00    .
+  0x08  00010100  14    .               0xEC  00000100  04*   .   <- SP
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 13 | PC = 0x10 | IR = 1001 00 00 00000000 = 0x9000 | DEC   R0
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  049  FETCH         READ   0x10  0x90   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  050  FETCH         READ   0x11  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  051  DECODE        IDLE   ----  ----   opcode=1001 (DEC)  ra=00  rb=00  imm8=00000000
+  052  EXECUTE       IDLE   ----  ----   ALU: R0 <- R0 - 1; update Z N
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00010010         0x12*          R0 = 00000011  0x03    3*
+    IR  = 1001000000000000 0x9000*        R1 = 00000000  0x00    0
+    MAR = 00010001         0x11*          R2 = 00000000  0x00    0
+    MDR = 00000000         0x00*          R3 = 00000000  0x00    0
+    SP  = 11101100         0xEC
+  ALU   : DEC  A = 00000100 (4) - B = 00000001 (1) -> Y = 00000011 (3)
+  FLAGS : Z = 0   N = 0      CLOCK: 52 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xEC)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000000  00    .
+  0x05  11110000  F0    .               0xE9  00000000  00    .
+  0x06  11110000  F0    .               0xEA  00000000  00    .
+  0x07  00000000  00    .               0xEB  00000000  00    .
+  0x08  00010100  14    .               0xEC  00000100  04    .   <- SP
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 14 | PC = 0x12 | IR = 1110 00 10 00001000 = 0xE208 | CALL  0x08
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  053  FETCH         READ   0x12  0xE2   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  054  FETCH         READ   0x13  0x08   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  055  DECODE        IDLE   ----  ----   opcode=1110 (CALL)  ra=00  rb=10  imm8=00001000
+  056  EXECUTE       WRITE  0xEB  0x14   SP--, MAR<-SP, MDR<-PC, RAM[MAR]<-MDR, PC<-0x08
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00001000         0x08*          R0 = 00000011  0x03    3
+    IR  = 1110001000001000 0xE208*        R1 = 00000000  0x00    0
+    MAR = 11101011         0xEB*          R2 = 00000000  0x00    0
+    MDR = 00010100         0x14*          R3 = 00000000  0x00    0
+    SP  = 11101011         0xEB*
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 56 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xEB)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000000  00    .
+  0x05  11110000  F0    .               0xE9  00000000  00    .
+  0x06  11110000  F0    .               0xEA  00000000  00    .
+  0x07  00000000  00    .               0xEB  00010100  14*   .   <- SP
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 15 | PC = 0x08 | IR = 0001 01 00 00000000 = 0x1400 | LDI   R1, 0
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  057  FETCH         READ   0x08  0x14   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  058  FETCH         READ   0x09  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  059  DECODE        IDLE   ----  ----   opcode=0001 (LDI)  ra=01  rb=00  imm8=00000000
+  060  EXECUTE       IDLE   ----  ----   R1 <- imm8 (0)
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00001010         0x0A*          R0 = 00000011  0x03    3
+    IR  = 0001010000000000 0x1400*        R1 = 00000000  0x00    0
+    MAR = 00001001         0x09*          R2 = 00000000  0x00    0
+    MDR = 00000000         0x00*          R3 = 00000000  0x00    0
+    SP  = 11101011         0xEB
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 60 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xEB)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000000  00    .
+  0x05  11110000  F0    .               0xE9  00000000  00    .
+  0x06  11110000  F0    .               0xEA  00000000  00    .
+  0x07  00000000  00    .               0xEB  00010100  14    .   <- SP
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 16 | PC = 0x0A | IR = 1010 00 01 00000000 = 0xA100 | CMP   R0, R1
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  061  FETCH         READ   0x0A  0xA1   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  062  FETCH         READ   0x0B  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  063  DECODE        IDLE   ----  ----   opcode=1010 (CMP)  ra=00  rb=01  imm8=00000000
+  064  EXECUTE       IDLE   ----  ----   ALU: R0 - R1; update Z N only
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00001100         0x0C*          R0 = 00000011  0x03    3
+    IR  = 1010000100000000 0xA100*        R1 = 00000000  0x00    0
+    MAR = 00001011         0x0B*          R2 = 00000000  0x00    0
+    MDR = 00000000         0x00           R3 = 00000000  0x00    0
+    SP  = 11101011         0xEB
+  ALU   : CMP  A = 00000011 (3) - B = 00000000 (0) -> Y = 00000011 (3)  [discarded]
+  FLAGS : Z = 0   N = 0      CLOCK: 64 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xEB)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000000  00    .
+  0x05  11110000  F0    .               0xE9  00000000  00    .
+  0x06  11110000  F0    .               0xEA  00000000  00    .
+  0x07  00000000  00    .               0xEB  00010100  14    .   <- SP
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 17 | PC = 0x0C | IR = 1100 00 00 00011010 = 0xC01A | JZ    0x1A
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  065  FETCH         READ   0x0C  0xC0   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  066  FETCH         READ   0x0D  0x1A   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  067  DECODE        IDLE   ----  ----   opcode=1100 (JZ)  ra=00  rb=00  imm8=00011010
+  068  EXECUTE       IDLE   ----  ----   Z=0 -> no jump (target 0x1A)
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00001110         0x0E*          R0 = 00000011  0x03    3
+    IR  = 1100000000011010 0xC01A*        R1 = 00000000  0x00    0
+    MAR = 00001101         0x0D*          R2 = 00000000  0x00    0
+    MDR = 00011010         0x1A*          R3 = 00000000  0x00    0
+    SP  = 11101011         0xEB
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 68 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xEB)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000000  00    .
+  0x05  11110000  F0    .               0xE9  00000000  00    .
+  0x06  11110000  F0    .               0xEA  00000000  00    .
+  0x07  00000000  00    .               0xEB  00010100  14    .   <- SP
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 18 | PC = 0x0E | IR = 1110 00 00 00000000 = 0xE000 | PUSH  R0
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  069  FETCH         READ   0x0E  0xE0   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  070  FETCH         READ   0x0F  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  071  DECODE        IDLE   ----  ----   opcode=1110 (PUSH)  ra=00  rb=00  imm8=00000000
+  072  EXECUTE       WRITE  0xEA  0x03   SP--, MAR<-SP, MDR<-R0, RAM[MAR]<-MDR
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00010000         0x10*          R0 = 00000011  0x03    3
+    IR  = 1110000000000000 0xE000*        R1 = 00000000  0x00    0
+    MAR = 11101010         0xEA*          R2 = 00000000  0x00    0
+    MDR = 00000011         0x03*          R3 = 00000000  0x00    0
+    SP  = 11101010         0xEA*
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 72 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xEA)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000000  00    .
+  0x05  11110000  F0    .               0xE9  00000000  00    .
+  0x06  11110000  F0    .               0xEA  00000011  03*   .   <- SP
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 19 | PC = 0x10 | IR = 1001 00 00 00000000 = 0x9000 | DEC   R0
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  073  FETCH         READ   0x10  0x90   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  074  FETCH         READ   0x11  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  075  DECODE        IDLE   ----  ----   opcode=1001 (DEC)  ra=00  rb=00  imm8=00000000
+  076  EXECUTE       IDLE   ----  ----   ALU: R0 <- R0 - 1; update Z N
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00010010         0x12*          R0 = 00000010  0x02    2*
+    IR  = 1001000000000000 0x9000*        R1 = 00000000  0x00    0
+    MAR = 00010001         0x11*          R2 = 00000000  0x00    0
+    MDR = 00000000         0x00*          R3 = 00000000  0x00    0
+    SP  = 11101010         0xEA
+  ALU   : DEC  A = 00000011 (3) - B = 00000001 (1) -> Y = 00000010 (2)
+  FLAGS : Z = 0   N = 0      CLOCK: 76 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xEA)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000000  00    .
+  0x05  11110000  F0    .               0xE9  00000000  00    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .   <- SP
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 20 | PC = 0x12 | IR = 1110 00 10 00001000 = 0xE208 | CALL  0x08
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  077  FETCH         READ   0x12  0xE2   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  078  FETCH         READ   0x13  0x08   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  079  DECODE        IDLE   ----  ----   opcode=1110 (CALL)  ra=00  rb=10  imm8=00001000
+  080  EXECUTE       WRITE  0xE9  0x14   SP--, MAR<-SP, MDR<-PC, RAM[MAR]<-MDR, PC<-0x08
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00001000         0x08*          R0 = 00000010  0x02    2
+    IR  = 1110001000001000 0xE208*        R1 = 00000000  0x00    0
+    MAR = 11101001         0xE9*          R2 = 00000000  0x00    0
+    MDR = 00010100         0x14*          R3 = 00000000  0x00    0
+    SP  = 11101001         0xE9*
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 80 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xE9)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000000  00    .
+  0x05  11110000  F0    .               0xE9  00010100  14*   .   <- SP
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 21 | PC = 0x08 | IR = 0001 01 00 00000000 = 0x1400 | LDI   R1, 0
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  081  FETCH         READ   0x08  0x14   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  082  FETCH         READ   0x09  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  083  DECODE        IDLE   ----  ----   opcode=0001 (LDI)  ra=01  rb=00  imm8=00000000
+  084  EXECUTE       IDLE   ----  ----   R1 <- imm8 (0)
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00001010         0x0A*          R0 = 00000010  0x02    2
+    IR  = 0001010000000000 0x1400*        R1 = 00000000  0x00    0
+    MAR = 00001001         0x09*          R2 = 00000000  0x00    0
+    MDR = 00000000         0x00*          R3 = 00000000  0x00    0
+    SP  = 11101001         0xE9
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 84 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xE9)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000000  00    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .   <- SP
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 22 | PC = 0x0A | IR = 1010 00 01 00000000 = 0xA100 | CMP   R0, R1
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  085  FETCH         READ   0x0A  0xA1   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  086  FETCH         READ   0x0B  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  087  DECODE        IDLE   ----  ----   opcode=1010 (CMP)  ra=00  rb=01  imm8=00000000
+  088  EXECUTE       IDLE   ----  ----   ALU: R0 - R1; update Z N only
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00001100         0x0C*          R0 = 00000010  0x02    2
+    IR  = 1010000100000000 0xA100*        R1 = 00000000  0x00    0
+    MAR = 00001011         0x0B*          R2 = 00000000  0x00    0
+    MDR = 00000000         0x00           R3 = 00000000  0x00    0
+    SP  = 11101001         0xE9
+  ALU   : CMP  A = 00000010 (2) - B = 00000000 (0) -> Y = 00000010 (2)  [discarded]
+  FLAGS : Z = 0   N = 0      CLOCK: 88 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xE9)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000000  00    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .   <- SP
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 23 | PC = 0x0C | IR = 1100 00 00 00011010 = 0xC01A | JZ    0x1A
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  089  FETCH         READ   0x0C  0xC0   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  090  FETCH         READ   0x0D  0x1A   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  091  DECODE        IDLE   ----  ----   opcode=1100 (JZ)  ra=00  rb=00  imm8=00011010
+  092  EXECUTE       IDLE   ----  ----   Z=0 -> no jump (target 0x1A)
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00001110         0x0E*          R0 = 00000010  0x02    2
+    IR  = 1100000000011010 0xC01A*        R1 = 00000000  0x00    0
+    MAR = 00001101         0x0D*          R2 = 00000000  0x00    0
+    MDR = 00011010         0x1A*          R3 = 00000000  0x00    0
+    SP  = 11101001         0xE9
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 92 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xE9)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000000  00    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .   <- SP
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 24 | PC = 0x0E | IR = 1110 00 00 00000000 = 0xE000 | PUSH  R0
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  093  FETCH         READ   0x0E  0xE0   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  094  FETCH         READ   0x0F  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  095  DECODE        IDLE   ----  ----   opcode=1110 (PUSH)  ra=00  rb=00  imm8=00000000
+  096  EXECUTE       WRITE  0xE8  0x02   SP--, MAR<-SP, MDR<-R0, RAM[MAR]<-MDR
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00010000         0x10*          R0 = 00000010  0x02    2
+    IR  = 1110000000000000 0xE000*        R1 = 00000000  0x00    0
+    MAR = 11101000         0xE8*          R2 = 00000000  0x00    0
+    MDR = 00000010         0x02*          R3 = 00000000  0x00    0
+    SP  = 11101000         0xE8*
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 96 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xE8)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000010  02*   .   <- SP
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 25 | PC = 0x10 | IR = 1001 00 00 00000000 = 0x9000 | DEC   R0
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  097  FETCH         READ   0x10  0x90   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  098  FETCH         READ   0x11  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  099  DECODE        IDLE   ----  ----   opcode=1001 (DEC)  ra=00  rb=00  imm8=00000000
+  100  EXECUTE       IDLE   ----  ----   ALU: R0 <- R0 - 1; update Z N
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00010010         0x12*          R0 = 00000001  0x01    1*
+    IR  = 1001000000000000 0x9000*        R1 = 00000000  0x00    0
+    MAR = 00010001         0x11*          R2 = 00000000  0x00    0
+    MDR = 00000000         0x00*          R3 = 00000000  0x00    0
+    SP  = 11101000         0xE8
+  ALU   : DEC  A = 00000010 (2) - B = 00000001 (1) -> Y = 00000001 (1)
+  FLAGS : Z = 0   N = 0      CLOCK: 100 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xE8)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00000000  00    .
+  0x04  00110000  30   '0'              0xE8  00000010  02    .   <- SP
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 26 | PC = 0x12 | IR = 1110 00 10 00001000 = 0xE208 | CALL  0x08
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  101  FETCH         READ   0x12  0xE2   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  102  FETCH         READ   0x13  0x08   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  103  DECODE        IDLE   ----  ----   opcode=1110 (CALL)  ra=00  rb=10  imm8=00001000
+  104  EXECUTE       WRITE  0xE7  0x14   SP--, MAR<-SP, MDR<-PC, RAM[MAR]<-MDR, PC<-0x08
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00001000         0x08*          R0 = 00000001  0x01    1
+    IR  = 1110001000001000 0xE208*        R1 = 00000000  0x00    0
+    MAR = 11100111         0xE7*          R2 = 00000000  0x00    0
+    MDR = 00010100         0x14*          R3 = 00000000  0x00    0
+    SP  = 11100111         0xE7*
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 104 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xE7)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00010100  14*   .   <- SP
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 27 | PC = 0x08 | IR = 0001 01 00 00000000 = 0x1400 | LDI   R1, 0
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  105  FETCH         READ   0x08  0x14   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  106  FETCH         READ   0x09  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  107  DECODE        IDLE   ----  ----   opcode=0001 (LDI)  ra=01  rb=00  imm8=00000000
+  108  EXECUTE       IDLE   ----  ----   R1 <- imm8 (0)
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00001010         0x0A*          R0 = 00000001  0x01    1
+    IR  = 0001010000000000 0x1400*        R1 = 00000000  0x00    0
+    MAR = 00001001         0x09*          R2 = 00000000  0x00    0
+    MDR = 00000000         0x00*          R3 = 00000000  0x00    0
+    SP  = 11100111         0xE7
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 108 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xE7)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00010100  14    .   <- SP
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 28 | PC = 0x0A | IR = 1010 00 01 00000000 = 0xA100 | CMP   R0, R1
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  109  FETCH         READ   0x0A  0xA1   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  110  FETCH         READ   0x0B  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  111  DECODE        IDLE   ----  ----   opcode=1010 (CMP)  ra=00  rb=01  imm8=00000000
+  112  EXECUTE       IDLE   ----  ----   ALU: R0 - R1; update Z N only
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00001100         0x0C*          R0 = 00000001  0x01    1
+    IR  = 1010000100000000 0xA100*        R1 = 00000000  0x00    0
+    MAR = 00001011         0x0B*          R2 = 00000000  0x00    0
+    MDR = 00000000         0x00           R3 = 00000000  0x00    0
+    SP  = 11100111         0xE7
+  ALU   : CMP  A = 00000001 (1) - B = 00000000 (0) -> Y = 00000001 (1)  [discarded]
+  FLAGS : Z = 0   N = 0      CLOCK: 112 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xE7)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00010100  14    .   <- SP
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 29 | PC = 0x0C | IR = 1100 00 00 00011010 = 0xC01A | JZ    0x1A
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  113  FETCH         READ   0x0C  0xC0   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  114  FETCH         READ   0x0D  0x1A   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  115  DECODE        IDLE   ----  ----   opcode=1100 (JZ)  ra=00  rb=00  imm8=00011010
+  116  EXECUTE       IDLE   ----  ----   Z=0 -> no jump (target 0x1A)
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00001110         0x0E*          R0 = 00000001  0x01    1
+    IR  = 1100000000011010 0xC01A*        R1 = 00000000  0x00    0
+    MAR = 00001101         0x0D*          R2 = 00000000  0x00    0
+    MDR = 00011010         0x1A*          R3 = 00000000  0x00    0
+    SP  = 11100111         0xE7
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 116 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xE7)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000000  00    .
+  0x03  00001000  08    .               0xE7  00010100  14    .   <- SP
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 30 | PC = 0x0E | IR = 1110 00 00 00000000 = 0xE000 | PUSH  R0
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  117  FETCH         READ   0x0E  0xE0   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  118  FETCH         READ   0x0F  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  119  DECODE        IDLE   ----  ----   opcode=1110 (PUSH)  ra=00  rb=00  imm8=00000000
+  120  EXECUTE       WRITE  0xE6  0x01   SP--, MAR<-SP, MDR<-R0, RAM[MAR]<-MDR
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00010000         0x10*          R0 = 00000001  0x01    1
+    IR  = 1110000000000000 0xE000*        R1 = 00000000  0x00    0
+    MAR = 11100110         0xE6*          R2 = 00000000  0x00    0
+    MDR = 00000001         0x01*          R3 = 00000000  0x00    0
+    SP  = 11100110         0xE6*
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 120 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xE6)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000001  01*   .   <- SP
+  0x03  00001000  08    .               0xE7  00010100  14    .
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 31 | PC = 0x10 | IR = 1001 00 00 00000000 = 0x9000 | DEC   R0
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  121  FETCH         READ   0x10  0x90   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  122  FETCH         READ   0x11  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  123  DECODE        IDLE   ----  ----   opcode=1001 (DEC)  ra=00  rb=00  imm8=00000000
+  124  EXECUTE       IDLE   ----  ----   ALU: R0 <- R0 - 1; update Z N
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00010010         0x12*          R0 = 00000000  0x00    0*
+    IR  = 1001000000000000 0x9000*        R1 = 00000000  0x00    0
+    MAR = 00010001         0x11*          R2 = 00000000  0x00    0
+    MDR = 00000000         0x00*          R3 = 00000000  0x00    0
+    SP  = 11100110         0xE6
+  ALU   : DEC  A = 00000001 (1) - B = 00000001 (1) -> Y = 00000000 (0)
+  FLAGS : Z = 1*  N = 0      CLOCK: 124 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xE6)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00000000  00    .
+  0x02  11100010  E2    .               0xE6  00000001  01    .   <- SP
+  0x03  00001000  08    .               0xE7  00010100  14    .
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 32 | PC = 0x12 | IR = 1110 00 10 00001000 = 0xE208 | CALL  0x08
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  125  FETCH         READ   0x12  0xE2   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  126  FETCH         READ   0x13  0x08   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  127  DECODE        IDLE   ----  ----   opcode=1110 (CALL)  ra=00  rb=10  imm8=00001000
+  128  EXECUTE       WRITE  0xE5  0x14   SP--, MAR<-SP, MDR<-PC, RAM[MAR]<-MDR, PC<-0x08
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00001000         0x08*          R0 = 00000000  0x00    0
+    IR  = 1110001000001000 0xE208*        R1 = 00000000  0x00    0
+    MAR = 11100101         0xE5*          R2 = 00000000  0x00    0
+    MDR = 00010100         0x14*          R3 = 00000000  0x00    0
+    SP  = 11100101         0xE5*
+  ALU   : not used by this instruction
+  FLAGS : Z = 1   N = 0      CLOCK: 128 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xE5)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00010100  14*   .   <- SP
+  0x02  11100010  E2    .               0xE6  00000001  01    .
+  0x03  00001000  08    .               0xE7  00010100  14    .
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 33 | PC = 0x08 | IR = 0001 01 00 00000000 = 0x1400 | LDI   R1, 0
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  129  FETCH         READ   0x08  0x14   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  130  FETCH         READ   0x09  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  131  DECODE        IDLE   ----  ----   opcode=0001 (LDI)  ra=01  rb=00  imm8=00000000
+  132  EXECUTE       IDLE   ----  ----   R1 <- imm8 (0)
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00001010         0x0A*          R0 = 00000000  0x00    0
+    IR  = 0001010000000000 0x1400*        R1 = 00000000  0x00    0
+    MAR = 00001001         0x09*          R2 = 00000000  0x00    0
+    MDR = 00000000         0x00*          R3 = 00000000  0x00    0
+    SP  = 11100101         0xE5
+  ALU   : not used by this instruction
+  FLAGS : Z = 1   N = 0      CLOCK: 132 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xE5)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00010100  14    .   <- SP
+  0x02  11100010  E2    .               0xE6  00000001  01    .
+  0x03  00001000  08    .               0xE7  00010100  14    .
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 34 | PC = 0x0A | IR = 1010 00 01 00000000 = 0xA100 | CMP   R0, R1
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  133  FETCH         READ   0x0A  0xA1   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  134  FETCH         READ   0x0B  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  135  DECODE        IDLE   ----  ----   opcode=1010 (CMP)  ra=00  rb=01  imm8=00000000
+  136  EXECUTE       IDLE   ----  ----   ALU: R0 - R1; update Z N only
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00001100         0x0C*          R0 = 00000000  0x00    0
+    IR  = 1010000100000000 0xA100*        R1 = 00000000  0x00    0
+    MAR = 00001011         0x0B*          R2 = 00000000  0x00    0
+    MDR = 00000000         0x00           R3 = 00000000  0x00    0
+    SP  = 11100101         0xE5
+  ALU   : CMP  A = 00000000 (0) - B = 00000000 (0) -> Y = 00000000 (0)  [discarded]
+  FLAGS : Z = 1   N = 0      CLOCK: 136 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xE5)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00010100  14    .   <- SP
+  0x02  11100010  E2    .               0xE6  00000001  01    .
+  0x03  00001000  08    .               0xE7  00010100  14    .
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 35 | PC = 0x0C | IR = 1100 00 00 00011010 = 0xC01A | JZ    0x1A
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  137  FETCH         READ   0x0C  0xC0   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  138  FETCH         READ   0x0D  0x1A   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  139  DECODE        IDLE   ----  ----   opcode=1100 (JZ)  ra=00  rb=00  imm8=00011010
+  140  EXECUTE       IDLE   ----  ----   Z=1 -> PC <- 0x1A
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00011010         0x1A*          R0 = 00000000  0x00    0
+    IR  = 1100000000011010 0xC01A*        R1 = 00000000  0x00    0
+    MAR = 00001101         0x0D*          R2 = 00000000  0x00    0
+    MDR = 00011010         0x1A*          R3 = 00000000  0x00    0
+    SP  = 11100101         0xE5
+  ALU   : not used by this instruction
+  FLAGS : Z = 1   N = 0      CLOCK: 140 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xE5)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00010100  14    .   <- SP
+  0x02  11100010  E2    .               0xE6  00000001  01    .
+  0x03  00001000  08    .               0xE7  00010100  14    .
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 36 | PC = 0x1A | IR = 0001 00 00 00000001 = 0x1001 | LDI   R0, 1
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  141  FETCH         READ   0x1A  0x10   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  142  FETCH         READ   0x1B  0x01   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  143  DECODE        IDLE   ----  ----   opcode=0001 (LDI)  ra=00  rb=00  imm8=00000001
+  144  EXECUTE       IDLE   ----  ----   R0 <- imm8 (1)
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00011100         0x1C*          R0 = 00000001  0x01    1*
+    IR  = 0001000000000001 0x1001*        R1 = 00000000  0x00    0
+    MAR = 00011011         0x1B*          R2 = 00000000  0x00    0
+    MDR = 00000001         0x01*          R3 = 00000000  0x00    0
+    SP  = 11100101         0xE5
+  ALU   : not used by this instruction
+  FLAGS : Z = 1   N = 0      CLOCK: 144 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xE5)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00010100  14    .   <- SP
+  0x02  11100010  E2    .               0xE6  00000001  01    .
+  0x03  00001000  08    .               0xE7  00010100  14    .
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 37 | PC = 0x1C | IR = 1110 00 11 00000000 = 0xE300 | RET
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  145  FETCH         READ   0x1C  0xE3   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  146  FETCH         READ   0x1D  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  147  DECODE        IDLE   ----  ----   opcode=1110 (RET)  ra=00  rb=11  imm8=00000000
+  148  EXECUTE       READ   0xE5  0x14   MAR<-SP, MDR<-RAM[MAR], PC<-MDR, SP++
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00010100         0x14*          R0 = 00000001  0x01    1
+    IR  = 1110001100000000 0xE300*        R1 = 00000000  0x00    0
+    MAR = 11100101         0xE5*          R2 = 00000000  0x00    0
+    MDR = 00010100         0x14*          R3 = 00000000  0x00    0
+    SP  = 11100110         0xE6*
+  ALU   : not used by this instruction
+  FLAGS : Z = 1   N = 0      CLOCK: 148 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xE6)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00010100  14    .
+  0x02  11100010  E2    .               0xE6  00000001  01    .   <- SP
+  0x03  00001000  08    .               0xE7  00010100  14    .
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 38 | PC = 0x14 | IR = 1110 01 01 00000000 = 0xE500 | POP   R1
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  149  FETCH         READ   0x14  0xE5   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  150  FETCH         READ   0x15  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  151  DECODE        IDLE   ----  ----   opcode=1110 (POP)  ra=01  rb=01  imm8=00000000
+  152  EXECUTE       READ   0xE6  0x01   MAR<-SP, MDR<-RAM[MAR], R1<-MDR, SP++
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00010110         0x16*          R0 = 00000001  0x01    1
+    IR  = 1110010100000000 0xE500*        R1 = 00000001  0x01    1*
+    MAR = 11100110         0xE6*          R2 = 00000000  0x00    0
+    MDR = 00000001         0x01*          R3 = 00000000  0x00    0
+    SP  = 11100111         0xE7*
+  ALU   : not used by this instruction
+  FLAGS : Z = 1   N = 0      CLOCK: 152 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xE7)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00010100  14    .
+  0x02  11100010  E2    .               0xE6  00000001  01    .
+  0x03  00001000  08    .               0xE7  00010100  14    .   <- SP
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 39 | PC = 0x16 | IR = 0111 00 01 00000000 = 0x7100 | MUL   R0, R1
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  153  FETCH         READ   0x16  0x71   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  154  FETCH         READ   0x17  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  155  DECODE        IDLE   ----  ----   opcode=0111 (MUL)  ra=00  rb=01  imm8=00000000
+  156  EXECUTE       IDLE   ----  ----   ALU: R0 <- R0 * R1; update Z N
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00011000         0x18*          R0 = 00000001  0x01    1
+    IR  = 0111000100000000 0x7100*        R1 = 00000001  0x01    1
+    MAR = 00010111         0x17*          R2 = 00000000  0x00    0
+    MDR = 00000000         0x00*          R3 = 00000000  0x00    0
+    SP  = 11100111         0xE7
+  ALU   : MUL  A = 00000001 (1) * B = 00000001 (1) -> Y = 00000001 (1)
+  FLAGS : Z = 0*  N = 0      CLOCK: 156 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xE7)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00010100  14    .
+  0x02  11100010  E2    .               0xE6  00000001  01    .
+  0x03  00001000  08    .               0xE7  00010100  14    .   <- SP
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 40 | PC = 0x18 | IR = 1110 00 11 00000000 = 0xE300 | RET
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  157  FETCH         READ   0x18  0xE3   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  158  FETCH         READ   0x19  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  159  DECODE        IDLE   ----  ----   opcode=1110 (RET)  ra=00  rb=11  imm8=00000000
+  160  EXECUTE       READ   0xE7  0x14   MAR<-SP, MDR<-RAM[MAR], PC<-MDR, SP++
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00010100         0x14*          R0 = 00000001  0x01    1
+    IR  = 1110001100000000 0xE300*        R1 = 00000001  0x01    1
+    MAR = 11100111         0xE7*          R2 = 00000000  0x00    0
+    MDR = 00010100         0x14*          R3 = 00000000  0x00    0
+    SP  = 11101000         0xE8*
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 160 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xE8)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00010100  14    .
+  0x02  11100010  E2    .               0xE6  00000001  01    .
+  0x03  00001000  08    .               0xE7  00010100  14    .
+  0x04  00110000  30   '0'              0xE8  00000010  02    .   <- SP
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 41 | PC = 0x14 | IR = 1110 01 01 00000000 = 0xE500 | POP   R1
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  161  FETCH         READ   0x14  0xE5   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  162  FETCH         READ   0x15  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  163  DECODE        IDLE   ----  ----   opcode=1110 (POP)  ra=01  rb=01  imm8=00000000
+  164  EXECUTE       READ   0xE8  0x02   MAR<-SP, MDR<-RAM[MAR], R1<-MDR, SP++
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00010110         0x16*          R0 = 00000001  0x01    1
+    IR  = 1110010100000000 0xE500*        R1 = 00000010  0x02    2*
+    MAR = 11101000         0xE8*          R2 = 00000000  0x00    0
+    MDR = 00000010         0x02*          R3 = 00000000  0x00    0
+    SP  = 11101001         0xE9*
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 164 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xE9)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00010100  14    .
+  0x02  11100010  E2    .               0xE6  00000001  01    .
+  0x03  00001000  08    .               0xE7  00010100  14    .
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .   <- SP
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 42 | PC = 0x16 | IR = 0111 00 01 00000000 = 0x7100 | MUL   R0, R1
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  165  FETCH         READ   0x16  0x71   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  166  FETCH         READ   0x17  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  167  DECODE        IDLE   ----  ----   opcode=0111 (MUL)  ra=00  rb=01  imm8=00000000
+  168  EXECUTE       IDLE   ----  ----   ALU: R0 <- R0 * R1; update Z N
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00011000         0x18*          R0 = 00000010  0x02    2*
+    IR  = 0111000100000000 0x7100*        R1 = 00000010  0x02    2
+    MAR = 00010111         0x17*          R2 = 00000000  0x00    0
+    MDR = 00000000         0x00*          R3 = 00000000  0x00    0
+    SP  = 11101001         0xE9
+  ALU   : MUL  A = 00000001 (1) * B = 00000010 (2) -> Y = 00000010 (2)
+  FLAGS : Z = 0   N = 0      CLOCK: 168 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xE9)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00010100  14    .
+  0x02  11100010  E2    .               0xE6  00000001  01    .
+  0x03  00001000  08    .               0xE7  00010100  14    .
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .   <- SP
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 43 | PC = 0x18 | IR = 1110 00 11 00000000 = 0xE300 | RET
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  169  FETCH         READ   0x18  0xE3   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  170  FETCH         READ   0x19  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  171  DECODE        IDLE   ----  ----   opcode=1110 (RET)  ra=00  rb=11  imm8=00000000
+  172  EXECUTE       READ   0xE9  0x14   MAR<-SP, MDR<-RAM[MAR], PC<-MDR, SP++
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00010100         0x14*          R0 = 00000010  0x02    2
+    IR  = 1110001100000000 0xE300*        R1 = 00000010  0x02    2
+    MAR = 11101001         0xE9*          R2 = 00000000  0x00    0
+    MDR = 00010100         0x14*          R3 = 00000000  0x00    0
+    SP  = 11101010         0xEA*
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 172 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xEA)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00010100  14    .
+  0x02  11100010  E2    .               0xE6  00000001  01    .
+  0x03  00001000  08    .               0xE7  00010100  14    .
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .   <- SP
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 44 | PC = 0x14 | IR = 1110 01 01 00000000 = 0xE500 | POP   R1
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  173  FETCH         READ   0x14  0xE5   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  174  FETCH         READ   0x15  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  175  DECODE        IDLE   ----  ----   opcode=1110 (POP)  ra=01  rb=01  imm8=00000000
+  176  EXECUTE       READ   0xEA  0x03   MAR<-SP, MDR<-RAM[MAR], R1<-MDR, SP++
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00010110         0x16*          R0 = 00000010  0x02    2
+    IR  = 1110010100000000 0xE500*        R1 = 00000011  0x03    3*
+    MAR = 11101010         0xEA*          R2 = 00000000  0x00    0
+    MDR = 00000011         0x03*          R3 = 00000000  0x00    0
+    SP  = 11101011         0xEB*
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 176 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xEB)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00010100  14    .
+  0x02  11100010  E2    .               0xE6  00000001  01    .
+  0x03  00001000  08    .               0xE7  00010100  14    .
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .   <- SP
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 45 | PC = 0x16 | IR = 0111 00 01 00000000 = 0x7100 | MUL   R0, R1
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  177  FETCH         READ   0x16  0x71   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  178  FETCH         READ   0x17  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  179  DECODE        IDLE   ----  ----   opcode=0111 (MUL)  ra=00  rb=01  imm8=00000000
+  180  EXECUTE       IDLE   ----  ----   ALU: R0 <- R0 * R1; update Z N
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00011000         0x18*          R0 = 00000110  0x06    6*
+    IR  = 0111000100000000 0x7100*        R1 = 00000011  0x03    3
+    MAR = 00010111         0x17*          R2 = 00000000  0x00    0
+    MDR = 00000000         0x00*          R3 = 00000000  0x00    0
+    SP  = 11101011         0xEB
+  ALU   : MUL  A = 00000010 (2) * B = 00000011 (3) -> Y = 00000110 (6)
+  FLAGS : Z = 0   N = 0      CLOCK: 180 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xEB)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00010100  14    .
+  0x02  11100010  E2    .               0xE6  00000001  01    .
+  0x03  00001000  08    .               0xE7  00010100  14    .
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .   <- SP
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 46 | PC = 0x18 | IR = 1110 00 11 00000000 = 0xE300 | RET
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  181  FETCH         READ   0x18  0xE3   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  182  FETCH         READ   0x19  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  183  DECODE        IDLE   ----  ----   opcode=1110 (RET)  ra=00  rb=11  imm8=00000000
+  184  EXECUTE       READ   0xEB  0x14   MAR<-SP, MDR<-RAM[MAR], PC<-MDR, SP++
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00010100         0x14*          R0 = 00000110  0x06    6
+    IR  = 1110001100000000 0xE300*        R1 = 00000011  0x03    3
+    MAR = 11101011         0xEB*          R2 = 00000000  0x00    0
+    MDR = 00010100         0x14*          R3 = 00000000  0x00    0
+    SP  = 11101100         0xEC*
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 184 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xEC)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00010100  14    .
+  0x02  11100010  E2    .               0xE6  00000001  01    .
+  0x03  00001000  08    .               0xE7  00010100  14    .
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .   <- SP
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 47 | PC = 0x14 | IR = 1110 01 01 00000000 = 0xE500 | POP   R1
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  185  FETCH         READ   0x14  0xE5   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  186  FETCH         READ   0x15  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  187  DECODE        IDLE   ----  ----   opcode=1110 (POP)  ra=01  rb=01  imm8=00000000
+  188  EXECUTE       READ   0xEC  0x04   MAR<-SP, MDR<-RAM[MAR], R1<-MDR, SP++
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00010110         0x16*          R0 = 00000110  0x06    6
+    IR  = 1110010100000000 0xE500*        R1 = 00000100  0x04    4*
+    MAR = 11101100         0xEC*          R2 = 00000000  0x00    0
+    MDR = 00000100         0x04*          R3 = 00000000  0x00    0
+    SP  = 11101101         0xED*
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 188 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xED)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00010100  14    .
+  0x02  11100010  E2    .               0xE6  00000001  01    .
+  0x03  00001000  08    .               0xE7  00010100  14    .
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .   <- SP
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 48 | PC = 0x16 | IR = 0111 00 01 00000000 = 0x7100 | MUL   R0, R1
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  189  FETCH         READ   0x16  0x71   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  190  FETCH         READ   0x17  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  191  DECODE        IDLE   ----  ----   opcode=0111 (MUL)  ra=00  rb=01  imm8=00000000
+  192  EXECUTE       IDLE   ----  ----   ALU: R0 <- R0 * R1; update Z N
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00011000         0x18*          R0 = 00011000  0x18   24*
+    IR  = 0111000100000000 0x7100*        R1 = 00000100  0x04    4
+    MAR = 00010111         0x17*          R2 = 00000000  0x00    0
+    MDR = 00000000         0x00*          R3 = 00000000  0x00    0
+    SP  = 11101101         0xED
+  ALU   : MUL  A = 00000110 (6) * B = 00000100 (4) -> Y = 00011000 (24)
+  FLAGS : Z = 0   N = 0      CLOCK: 192 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xED)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00010100  14    .
+  0x02  11100010  E2    .               0xE6  00000001  01    .
+  0x03  00001000  08    .               0xE7  00010100  14    .
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .   <- SP
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 49 | PC = 0x18 | IR = 1110 00 11 00000000 = 0xE300 | RET
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  193  FETCH         READ   0x18  0xE3   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  194  FETCH         READ   0x19  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  195  DECODE        IDLE   ----  ----   opcode=1110 (RET)  ra=00  rb=11  imm8=00000000
+  196  EXECUTE       READ   0xED  0x14   MAR<-SP, MDR<-RAM[MAR], PC<-MDR, SP++
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00010100         0x14*          R0 = 00011000  0x18   24
+    IR  = 1110001100000000 0xE300*        R1 = 00000100  0x04    4
+    MAR = 11101101         0xED*          R2 = 00000000  0x00    0
+    MDR = 00010100         0x14*          R3 = 00000000  0x00    0
+    SP  = 11101110         0xEE*
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 196 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xEE)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00010100  14    .
+  0x02  11100010  E2    .               0xE6  00000001  01    .
+  0x03  00001000  08    .               0xE7  00010100  14    .
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .   <- SP
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 50 | PC = 0x14 | IR = 1110 01 01 00000000 = 0xE500 | POP   R1
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  197  FETCH         READ   0x14  0xE5   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  198  FETCH         READ   0x15  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  199  DECODE        IDLE   ----  ----   opcode=1110 (POP)  ra=01  rb=01  imm8=00000000
+  200  EXECUTE       READ   0xEE  0x05   MAR<-SP, MDR<-RAM[MAR], R1<-MDR, SP++
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00010110         0x16*          R0 = 00011000  0x18   24
+    IR  = 1110010100000000 0xE500*        R1 = 00000101  0x05    5*
+    MAR = 11101110         0xEE*          R2 = 00000000  0x00    0
+    MDR = 00000101         0x05*          R3 = 00000000  0x00    0
+    SP  = 11101111         0xEF*
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 200 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xEF)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00010100  14    .
+  0x02  11100010  E2    .               0xE6  00000001  01    .
+  0x03  00001000  08    .               0xE7  00010100  14    .
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .   <- SP
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 51 | PC = 0x16 | IR = 0111 00 01 00000000 = 0x7100 | MUL   R0, R1
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  201  FETCH         READ   0x16  0x71   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  202  FETCH         READ   0x17  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  203  DECODE        IDLE   ----  ----   opcode=0111 (MUL)  ra=00  rb=01  imm8=00000000
+  204  EXECUTE       IDLE   ----  ----   ALU: R0 <- R0 * R1; update Z N
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00011000         0x18*          R0 = 01111000  0x78  120*
+    IR  = 0111000100000000 0x7100*        R1 = 00000101  0x05    5
+    MAR = 00010111         0x17*          R2 = 00000000  0x00    0
+    MDR = 00000000         0x00*          R3 = 00000000  0x00    0
+    SP  = 11101111         0xEF
+  ALU   : MUL  A = 00011000 (24) * B = 00000101 (5) -> Y = 01111000 (120)
+  FLAGS : Z = 0   N = 0      CLOCK: 204 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xEF)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00010100  14    .
+  0x02  11100010  E2    .               0xE6  00000001  01    .
+  0x03  00001000  08    .               0xE7  00010100  14    .
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .   <- SP
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 52 | PC = 0x18 | IR = 1110 00 11 00000000 = 0xE300 | RET
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  205  FETCH         READ   0x18  0xE3   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  206  FETCH         READ   0x19  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  207  DECODE        IDLE   ----  ----   opcode=1110 (RET)  ra=00  rb=11  imm8=00000000
+  208  EXECUTE       READ   0xEF  0x04   MAR<-SP, MDR<-RAM[MAR], PC<-MDR, SP++
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00000100         0x04*          R0 = 01111000  0x78  120
+    IR  = 1110001100000000 0xE300*        R1 = 00000101  0x05    5
+    MAR = 11101111         0xEF*          R2 = 00000000  0x00    0
+    MDR = 00000100         0x04*          R3 = 00000000  0x00    0
+    SP  = 11110000         0xF0*
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 208 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xF0)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00010100  14    .
+  0x02  11100010  E2    .               0xE6  00000001  01    .
+  0x03  00001000  08    .               0xE7  00010100  14    .
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  00000000  00    .   result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 53 | PC = 0x04 | IR = 0011 00 00 11110000 = 0x30F0 | STORE R0, [0xF0]
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  209  FETCH         READ   0x04  0x30   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  210  FETCH         READ   0x05  0xF0   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  211  DECODE        IDLE   ----  ----   opcode=0011 (STORE)  ra=00  rb=00  imm8=11110000
+  212  EXECUTE       WRITE  0xF0  0x78   MAR<-0xF0, MDR<-R0, RAM[MAR]<-MDR
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00000110         0x06*          R0 = 01111000  0x78  120
+    IR  = 0011000011110000 0x30F0*        R1 = 00000101  0x05    5
+    MAR = 11110000         0xF0*          R2 = 00000000  0x00    0
+    MDR = 01111000         0x78*          R3 = 00000000  0x00    0
+    SP  = 11110000         0xF0
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 212 cycles
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xF0)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00010100  14    .
+  0x02  11100010  E2    .               0xE6  00000001  01    .
+  0x03  00001000  08    .               0xE7  00010100  14    .
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  01111000  78*  'x'  result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+------------------------------------------------------------------------------------------
+ INSTRUCTION 54 | PC = 0x06 | IR = 1111 00 00 00000000 = 0xF000 | HALT
+------------------------------------------------------------------------------------------
+  CLK  PHASE    BUS: CTRL   ADDR  DATA   MICRO-OPERATIONS
+  213  FETCH         READ   0x06  0xF0   MAR<-PC, MDR<-RAM[MAR], IR[15:8]<-MDR, PC<-PC+1
+  214  FETCH         READ   0x07  0x00   MAR<-PC, MDR<-RAM[MAR], IR[7:0]<-MDR,  PC<-PC+1
+  215  DECODE        IDLE   ----  ----   opcode=1111 (HALT)  ra=00  rb=00  imm8=00000000
+  216  EXECUTE       IDLE   ----  ----   stop the clock (PC stays on HALT)
+
+  CPU STATE after this instruction
+  SPECIAL-PURPOSE REGISTERS               GENERAL-PURPOSE REGISTERS (bin, hex, dec)
+    PC  = 00000110         0x06           R0 = 01111000  0x78  120
+    IR  = 1111000000000000 0xF000*        R1 = 00000101  0x05    5
+    MAR = 00000111         0x07*          R2 = 00000000  0x00    0
+    MDR = 00000000         0x00*          R3 = 00000000  0x00    0
+    SP  = 11110000         0xF0
+  ALU   : not used by this instruction
+  FLAGS : Z = 0   N = 0      CLOCK: 216 cycles     >>> CPU HALTED
+
+  RAM after this instruction
+  CODE AREA                             STACK + DATA AREA  (SP = 0xF0)
+  ADDR  BINARY    HEX  ASCII            ADDR  BINARY    HEX  ASCII  VARIABLE
+  0x00  00010000  10    .               0xE4  00000000  00    .
+  0x01  00000101  05    .               0xE5  00010100  14    .
+  0x02  11100010  E2    .               0xE6  00000001  01    .
+  0x03  00001000  08    .               0xE7  00010100  14    .
+  0x04  00110000  30   '0'              0xE8  00000010  02    .
+  0x05  11110000  F0    .               0xE9  00010100  14    .
+  0x06  11110000  F0    .               0xEA  00000011  03    .
+  0x07  00000000  00    .               0xEB  00010100  14    .
+  0x08  00010100  14    .               0xEC  00000100  04    .
+  0x09  00000000  00    .               0xED  00010100  14    .
+  0x0A  10100001  A1    .               0xEE  00000101  05    .
+  0x0B  00000000  00    .               0xEF  00000100  04    .
+  0x0C  11000000  C0    .               0xF0  01111000  78   'x'  result
+  0x0D  00011010  1A    .               0xF1  00000000  00    .
+  0x0E  11100000  E0    .
+  0x0F  00000000  00    .
+  0x10  10010000  90    .
+  0x11  00000000  00    .
+  0x12  11100010  E2    .
+  0x13  00001000  08    .
+  0x14  11100101  E5    .
+  0x15  00000000  00    .
+  0x16  01110001  71   'q'
+  0x17  00000000  00    .
+  0x18  11100011  E3    .
+  0x19  00000000  00    .
+  0x1A  00010000  10    .
+  0x1B  00000001  01    .
+  0x1C  11100011  E3    .
+  0x1D  00000000  00    .
+  0x1E  00000000  00    .
+  0x1F  00000000  00    .
+
+==========================================================================================
+ RESULT  result = RAM[0xF0] = 01111000 = 0x78 = 120 = 'x'   expected 120 -> PASS
+         54 instructions, 216 clock cycles
+==========================================================================================
+

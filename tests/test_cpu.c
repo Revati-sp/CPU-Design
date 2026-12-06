@@ -1,10 +1,8 @@
 /*
- * test_cpu.c -- automated checks for the MiniCPU-8 simulator.
+ * Tests for the simulator. Run with `make test`.
  *
- *   make test        (builds and runs this file)
- *
- * Each CHECK prints nothing when it passes and one line when it fails.
- * The program prints a summary and returns 0 only if every check passed.
+ * CHECK is silent on success and prints the line number on failure.
+ * Exit code is 0 only if everything passed.
  */
 #include <stdio.h>
 #include "../src/machine.h"
@@ -21,7 +19,7 @@ static int checks = 0, failures = 0;
         }                                                              \
     } while (0)
 
-/* A small machine that tests can load words into and run. */
+/* RAM + bus + CPU bundled together so each test can set one up quickly */
 typedef struct {
     RAM ram;
     Bus bus;
@@ -40,7 +38,7 @@ static void machine_load(Machine *m, const u16 *code, int n)
     cpu_reset(&m->cpu, &m->bus);
 }
 
-/* Run until HALT/fault or 4000 cycles. Returns cycles used. */
+/* run until it halts (or 4000 cycles, whichever is first) */
 static unsigned long machine_run(Machine *m)
 {
     while (!m->cpu.halted && m->cpu.clock < 4000)
@@ -48,19 +46,23 @@ static unsigned long machine_run(Machine *m)
     return m->cpu.clock;
 }
 
-/* ---------------------------------------------------------------------- */
 static void test_encoding(void)
 {
-    /* hand-computed words */
+    /* worked these out on paper */
     CHECK(WORD(OP_LOAD, R0, 0, 0xF0) == 0x20F0, "LOAD R0,[0xF0] = 0x20F0");
     CHECK(WORD(OP_ADD, R1, R2, 0)    == 0x5600, "ADD R1,R2 = 0x5600");
     CHECK(WORD(OP_HALT, 0, 0, 0)     == 0xF000, "HALT = 0xF000");
     CHECK(OPCODE(0x5600) == OP_ADD && RA(0x5600) == R1 && RB(0x5600) == R2,
           "field extraction");
 
-    /* validity rules */
+    /* unused fields must be zero */
     CHECK(isa_valid(0x20F0), "LOAD with address is valid");
-    CHECK(!isa_valid(0xE000), "opcode 0xE is reserved");
+    CHECK(WORD(OP_STACK, 0, STK_CALL, 0x08) == 0xE208, "CALL 0x08 = 0xE208");
+    CHECK(WORD(OP_STACK, R1, STK_POP, 0)  == 0xE500, "POP R1 = 0xE500");
+    CHECK(isa_valid(0xE000) && isa_valid(0xE300), "PUSH R0 and RET are valid");
+    CHECK(!isa_valid(0xE301), "RET with imm8 != 0 is invalid");
+    CHECK(!isa_valid(0xE608), "CALL with ra != 0 is invalid");
+    CHECK(!isa_valid(0xE401), "PUSH with imm8 != 0 is invalid");
     CHECK(!isa_valid(0xF001), "HALT with imm8 != 0 is invalid");
     CHECK(!isa_valid(0x2100), "LOAD with rb != 0 is invalid");
     CHECK(!isa_valid(0x5101), "ADD with imm8 != 0 is invalid");
@@ -69,8 +71,8 @@ static void test_encoding(void)
 
 static void test_exhaustive_decode(void)
 {
-    /* every one of the 65536 words is either valid or rejected,
-       and every valid word re-encodes to itself */
+    /* go through all 65536 words: anything isa_valid accepts should
+       survive being split up and packed back together */
     unsigned w;
     int valid = 0, ok = 1;
     for (w = 0; w <= 0xFFFF; w++) {
@@ -81,9 +83,13 @@ static void test_exhaustive_decode(void)
         }
     }
     CHECK(ok, "valid words re-encode to themselves");
-    /* count: NOP,HALT 1 each; LDI,LOAD,STORE 4*256 each; MOV..MUL,CMP 16 each (5);
-       INC,DEC 4 each; JMP,JZ,JNZ 256 each */
-    CHECK(valid == 2 + 3 * 1024 + 5 * 16 + 2 * 4 + 3 * 256, "number of valid words");
+    /* expected count:
+         NOP, HALT, RET             1 each
+         LDI, LOAD, STORE           4 regs * 256 = 1024 each
+         MOV, ADD, SUB, MUL, CMP    4 * 4 = 16 each
+         INC, DEC, PUSH, POP        4 each
+         JMP, JZ, JNZ, CALL         256 each */
+    CHECK(valid == 3 + 3 * 1024 + 5 * 16 + 4 * 4 + 4 * 256, "number of valid words");
 }
 
 static void test_bus(void)
@@ -157,7 +163,7 @@ static void test_instructions(void)
 
 static void test_branches(void)
 {
-    /* count R0 down from 3 with a loop; R1 counts iterations */
+    /* loop R0 from 3 down to 0, R1 counts how many times we went round */
     Machine m;
     u16 prog[] = {
         WORD(OP_LDI, R0, 0, 3),         /* 00                        */
@@ -183,13 +189,14 @@ static void test_branches(void)
 static void test_faults(void)
 {
     Machine m;
-    u16 bad_op[]   = { 0xE000 };
+    u16 bad_ret[]  = { WORD(OP_STACK, 0, STK_RET, 0) };     /* RET with nothing pushed */
     u16 bad_bits[] = { 0xF0FF };
     u16 bad_pc[]   = { WORD(OP_JMP, 0, 0, 0x03) };
     u16 loop[]     = { WORD(OP_JMP, 0, 0, 0x00) };
 
-    machine_load(&m, bad_op, 1);   machine_run(&m);
-    CHECK(m.cpu.fault == FAULT_BAD_OPCODE, "reserved opcode faults");
+    machine_load(&m, bad_ret, 1);  machine_run(&m);
+    CHECK(m.cpu.fault == FAULT_STACK_UNDERFLOW && m.cpu.sp == SP_EMPTY,
+          "RET with an empty stack faults");
     machine_load(&m, bad_bits, 1); machine_run(&m);
     CHECK(m.cpu.fault == FAULT_RESERVED_BITS, "non-zero unused field faults");
     machine_load(&m, bad_pc, 1);   machine_run(&m);
@@ -221,11 +228,11 @@ static void test_flags_and_branches_on_cpu(void)
 
 static void test_flags_unchanged(void)
 {
-    /* SUB sets Z = 1, then LDI and MOV must leave the flags alone */
+    /* SUB sets Z, then make sure LDI and MOV don't touch it */
     Machine m;
     u16 prog[] = {
         WORD(OP_SUB, R0, R0, 0),        /* 0 - 0 = 0 -> Z = 1 */
-        WORD(OP_LDI, R1, 0, 0x80),      /* bit 7 set, no flag change */
+        WORD(OP_LDI, R1, 0, 0x80),      /* top bit set, N should still be 0 */
         WORD(OP_MOV, R2, R1, 0),
         WORD(OP_HALT, 0, 0, 0),
     };
@@ -246,7 +253,7 @@ static void test_mar_mdr_and_bus(void)
     };
     int i;
     machine_load(&m, prog, 4);
-    for (i = 0; i < 8; i++)                 /* run LDI and STORE (8 cycles) */
+    for (i = 0; i < 8; i++)                 /* LDI + STORE */
         cpu_clock_tick(&m.cpu);
     CHECK(m.cpu.mar == 0xA0 && m.cpu.mdr == 0x5A, "STORE sets MAR and MDR");
     CHECK(m.bus.control == BUS_WRITE && m.bus.address == 0xA0 && m.bus.data == 0x5A,
@@ -273,6 +280,56 @@ static void test_fault_details(void)
     CHECK(m.cpu.r[0] == 0, "faulting instruction does not execute");
 }
 
+static void test_stack(void)
+{
+    Machine m;
+    u16 prog[] = {
+        WORD(OP_LDI,   R0, 0, 7),            /* 00                           */
+        WORD(OP_STACK, R0, STK_PUSH, 0),     /* 02 RAM[0xEF] = 7, SP = 0xEF  */
+        WORD(OP_STACK, 0,  STK_CALL, 0x0C),  /* 04 RAM[0xEE] = 0x06          */
+        WORD(OP_STACK, R2, STK_POP, 0),      /* 06 R2 = 7, SP = 0xF0         */
+        WORD(OP_HALT,  0,  0, 0),            /* 08                           */
+        WORD(OP_NOP,   0,  0, 0),            /* 0A                           */
+        WORD(OP_LDI,   R1, 0, 9),            /* 0C sub: R1 = 9               */
+        WORD(OP_STACK, 0,  STK_RET, 0),      /* 0E back to 0x06              */
+    };
+    int i;
+    machine_load(&m, prog, 8);
+    CHECK(m.cpu.sp == SP_EMPTY, "SP starts at 0xF0 (empty stack)");
+    for (i = 0; i < 8; i++)                  /* LDI, PUSH */
+        cpu_clock_tick(&m.cpu);
+    CHECK(m.cpu.sp == 0xEF && m.ram.cell[0xEF] == 7, "PUSH: SP - 1, then write");
+    CHECK(m.bus.control == BUS_WRITE && m.cpu.mar == 0xEF && m.cpu.mdr == 7,
+          "PUSH writes through MAR/MDR and the bus");
+    for (i = 0; i < 4; i++)                  /* CALL */
+        cpu_clock_tick(&m.cpu);
+    CHECK(m.cpu.pc == 0x0C && m.cpu.sp == 0xEE && m.ram.cell[0xEE] == 0x06,
+          "CALL pushes the return address and jumps");
+    for (i = 0; i < 8; i++)                  /* LDI R1, RET */
+        cpu_clock_tick(&m.cpu);
+    CHECK(m.cpu.pc == 0x06 && m.cpu.sp == 0xEF && m.cpu.r[1] == 9,
+          "RET pops the return address");
+    CHECK(m.bus.control == BUS_READ && m.cpu.mar == 0xEE, "RET reads through the bus");
+    machine_run(&m);
+    CHECK(m.cpu.fault == FAULT_NONE && m.cpu.r[2] == 7 && m.cpu.sp == SP_EMPTY,
+          "POP restores the value and empties the stack");
+    CHECK(m.cpu.z == 0 && m.cpu.n == 0, "stack instructions leave the flags alone");
+}
+
+static void test_stack_overflow(void)
+{
+    Machine m;
+    u16 prog[] = {
+        WORD(OP_STACK, R0, STK_PUSH, 0),     /* 00 keep pushing until it breaks */
+        WORD(OP_JMP,   0,  0, 0x00),         /* 02              */
+    };
+    machine_load(&m, prog, 2);
+    machine_run(&m);
+    CHECK(m.cpu.fault == FAULT_STACK_OVERFLOW, "PUSH with a full stack faults");
+    CHECK(m.cpu.sp == STACK_START && m.ram.cell[HEAP_START + 0x3F] == 0,
+          "stack stops at 0xC0 and never writes the heap");
+}
+
 static void test_program(const Program *p)
 {
     RAM ram;
@@ -285,8 +342,9 @@ static void test_program(const Program *p)
         cpu_clock_tick(&cpu);
     CHECK(cpu.fault == FAULT_NONE, p->title);
     CHECK(ram.cell[p->result_addr] == p->expected, p->title);
-    CHECK(cpu.clock == (unsigned long)p->code_len * CYCLES_PER_INSTRUCTION,
+    CHECK(cpu.clock == (unsigned long)p->steps * CYCLES_PER_INSTRUCTION,
           "4 clock cycles per instruction");
+    CHECK(cpu.sp == SP_EMPTY, "stack empty at the end");
 }
 
 int main(void)
@@ -304,8 +362,11 @@ int main(void)
     test_flags_unchanged();
     test_mar_mdr_and_bus();
     test_fault_details();
+    test_stack();
+    test_stack_overflow();
     test_program(&PROGRAM_ADD);
     test_program(&PROGRAM_MUL);
+    test_program(&PROGRAM_FACT);
     printf("%d / %d checks passed\n", checks - failures, checks);
     return failures ? 1 : 0;
 }

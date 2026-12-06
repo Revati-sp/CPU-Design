@@ -1,26 +1,25 @@
 /*
- * programs.c -- the two demo programs.
+ * The three demo programs.
  *
- * Program 1 was written in C (programs/add.c) and translated BY HAND:
- *     C statement -> assembly -> 16-bit binary word.
- * Program 2 was written directly in assembly (programs/multiply.asm) and
- * encoded BY HAND:   assembly -> 16-bit binary word.
- * The binary words below are what gets loaded into RAM.
+ * Programs 1 and 3 started out as C (programs/add.c, programs/factorial.c).
+ * We translated them by hand, C to assembly, then each assembly line to a
+ * 16-bit word. Program 2 was written straight in assembly
+ * (programs/multiply.asm) and then encoded by hand the same way.
  *
- * Memory map used by both programs
- *     0x00 - 0x09   code (5 instructions x 2 bytes)
- *     0xF0          a   (input)
- *     0xF1          b   (input)
- *     0xF2          c   (result)
+ * Where things end up in memory:
+ *     code    starts at 0x00 (0x00-0x09 for programs 1 and 2,
+ *             0x00-0x1D for program 3)
+ *     data    programs 1-2: a = 0xF0, b = 0xF1, c = 0xF2
+ *             program 3:    result = 0xF0
+ *     stack   only program 3 uses it (return addresses and saved n)
  *
- * WORD(opcode, ra, rb, imm8) packs the four fields: oooo aa bb iiiiiiii
- * (binary constants such as 0b0010 are supported by GCC and Clang).
+ * The words are written with WORD(opcode, ra, rb, imm8) using binary
+ * literals so they match the oooo aa bb iiiiiiii layout. 0b... isn't
+ * standard C99 but gcc and clang both accept it.
  */
 #include "programs.h"
 
-/* ======================================================================= */
-/* Program 1 (C):  c = a + b;   a = 40, b = 25   ->   c = 65 (ASCII 'A')  */
-/* ======================================================================= */
+/* ---- Program 1 (C): c = a + b with a = 40, b = 25, so c = 65 ('A') ---- */
 static const char *add_c_source[] = {
     "unsigned char a = 40;   /* RAM[0xF0] */",
     "unsigned char b = 25;   /* RAM[0xF1] */",
@@ -57,12 +56,11 @@ const Program PROGRAM_ADD = {
     "add", "ADD two numbers  (c = a + b)", "C", "programs/add.c",
     add_c_source, add_code, add_c_meaning, 5,
     add_data, 3,
-    0xF2, 65
+    0xF2, 65, 5,
+    0xF0, 4, 0
 };
 
-/* ======================================================================= */
-/* Program 2 (assembly):  c = a * b;   a = 8, b = 9  ->  c = 72 ('H')     */
-/* ======================================================================= */
+/* ---- Program 2 (assembly): c = a * b with a = 8, b = 9, so c = 72 ('H') ---- */
 static const char *mul_asm_source[] = {
     "; data:  0xF0 a = 8    0xF1 b = 9    0xF2 c = 0",
     "",
@@ -101,16 +99,81 @@ const Program PROGRAM_MUL = {
     "mul", "MULTIPLY two numbers  (c = a * b)", "ASSEMBLY", "programs/multiply.asm",
     mul_asm_source, mul_code, mul_meaning, 5,
     mul_data, 3,
-    0xF2, 72
+    0xF2, 72, 5,
+    0xF0, 4, 0
 };
 
-/* ======================================================================= */
-/* Loader: copy the hand-encoded words into RAM, high byte first.          */
-/* ======================================================================= */
+/* ---- Program 3 (C, recursive): factorial(5) = 120 ('x') ---- */
+static const char *fact_c_source[] = {
+    "unsigned char result;                     /* RAM[0xF0] */",
+    "",
+    "unsigned char factorial(unsigned char n)  /* n in R0   */",
+    "{",
+    "    if (n == 0)",
+    "        return 1;",
+    "    return n * factorial(n - 1);",
+    "}",
+    "",
+    "result = factorial(5);                    /* in main() */",
+    0
+};
+
+static const u16 fact_code[] = {
+    /*        opcode  ra    rb    imm8 / addr8         addr  assembly           */
+    WORD(0b0001, 0b00, 0b00, 0b00000101),  /* 0x00  LDI   R0, 5   main:      */
+    WORD(0b1110, 0b00, 0b10, 0b00001000),  /* 0x02  CALL  0x08 (factorial)   */
+    WORD(0b0011, 0b00, 0b00, 0b11110000),  /* 0x04  STORE R0, [0xF0]         */
+    WORD(0b1111, 0b00, 0b00, 0b00000000),  /* 0x06  HALT                     */
+    WORD(0b0001, 0b01, 0b00, 0b00000000),  /* 0x08  LDI   R1, 0   factorial: */
+    WORD(0b1010, 0b00, 0b01, 0b00000000),  /* 0x0A  CMP   R0, R1             */
+    WORD(0b1100, 0b00, 0b00, 0b00011010),  /* 0x0C  JZ    0x1A (base_case)   */
+    WORD(0b1110, 0b00, 0b00, 0b00000000),  /* 0x0E  PUSH  R0                 */
+    WORD(0b1001, 0b00, 0b00, 0b00000000),  /* 0x10  DEC   R0                 */
+    WORD(0b1110, 0b00, 0b10, 0b00001000),  /* 0x12  CALL  0x08 (factorial)   */
+    WORD(0b1110, 0b01, 0b01, 0b00000000),  /* 0x14  POP   R1                 */
+    WORD(0b0111, 0b00, 0b01, 0b00000000),  /* 0x16  MUL   R0, R1             */
+    WORD(0b1110, 0b00, 0b11, 0b00000000),  /* 0x18  RET                      */
+    WORD(0b0001, 0b00, 0b00, 0b00000001),  /* 0x1A  LDI   R0, 1   base_case: */
+    WORD(0b1110, 0b00, 0b11, 0b00000000),  /* 0x1C  RET                      */
+};
+
+static const char *fact_meaning[] = {
+    "main: n = 5",
+    "R0 = factorial(5)",
+    "result = R0",
+    "return 0;",
+    "factorial: R1 = 0",
+    "if (n == 0)",
+    "  goto base_case",
+    "save n on the stack",
+    "n - 1",
+    "R0 = factorial(n - 1)",
+    "R1 = saved n",
+    "R0 = factorial(n-1) * n",
+    "return R0",
+    "base_case: return 1",
+    "return R0",
+};
+
+static const DataByte fact_data[] = {
+    {0xF0, 0, "result"},
+};
+
+const Program PROGRAM_FACT = {
+    "fact", "RECURSIVE FACTORIAL  (result = factorial(5))", "C", "programs/factorial.c",
+    fact_c_source, fact_code, fact_meaning, 15,
+    fact_data, 1,
+    0xF0, 120, 54,
+    0xE4, 14, "factorial"
+};
+
+/* ---- loader ---- */
+
+/* Copies the words into RAM (high byte first) and then the data bytes. */
 void program_load(const Program *p, Bus *bus)
 {
     int i;
-    u8 addr = 0x00;                         /* code starts at address 0x00 */
+    u8 addr = CODE_START;
 
     ram_clear(bus->ram);
     for (i = 0; i < p->code_len; i++) {

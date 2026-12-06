@@ -1,0 +1,475 @@
+==========================================================================================
+ PROGRAM : RECURSIVE FACTORIAL  (result = factorial(5))
+==========================================================================================
+[1] C SOURCE  (programs/factorial.c)
+
+      unsigned char result;                     /* RAM[0xF0] */
+
+      unsigned char factorial(unsigned char n)  /* n in R0   */
+      {
+          if (n == 0)
+              return 1;
+          return n * factorial(n - 1);
+      }
+
+      result = factorial(5);                    /* in main() */
+
+[2] HAND TRANSLATION  C -> ASSEMBLY -> BINARY  (words loaded into RAM, high byte first)
+
+  ADDR  BINARY (oooo aa bb iiiiiiii)  HEX     ASSEMBLY           C MEANING
+  ----  ----------------------------  ------  -----------------  --------------
+  0x00  0001 00 00 00000101           0x1005  LDI   R0, 5        main: n = 5
+  0x02  1110 00 10 00001000           0xE208  CALL  0x08         R0 = factorial(5)
+  0x04  0011 00 00 11110000           0x30F0  STORE R0, [0xF0]   result = R0
+  0x06  1111 00 00 00000000           0xF000  HALT               return 0;
+  0x08  0001 01 00 00000000           0x1400  LDI   R1, 0        factorial: R1 = 0
+  0x0A  1010 00 01 00000000           0xA100  CMP   R0, R1       if (n == 0)
+  0x0C  1100 00 00 00011010           0xC01A  JZ    0x1A           goto base_case
+  0x0E  1110 00 00 00000000           0xE000  PUSH  R0           save n on the stack
+  0x10  1001 00 00 00000000           0x9000  DEC   R0           n - 1
+  0x12  1110 00 10 00001000           0xE208  CALL  0x08         R0 = factorial(n - 1)
+  0x14  1110 01 01 00000000           0xE500  POP   R1           R1 = saved n
+  0x16  0111 00 01 00000000           0x7100  MUL   R0, R1       R0 = factorial(n-1) * n
+  0x18  1110 00 11 00000000           0xE300  RET                return R0
+  0x1A  0001 00 00 00000001           0x1001  LDI   R0, 1        base_case: return 1
+  0x1C  1110 00 11 00000000           0xE300  RET                return R0
+
+  ADDR  BINARY    HEX   DEC  C VARIABLE
+  ----  --------  ----  ---  ----------
+  0xF0  00000000  0x00    0  result
+
+[3] EXECUTABLE LOADED INTO MEMORY
+    30 bytes copied to the Code segment at 0x00, high byte first.
+    Each row is read back from RAM and decoded again.
+
+  ADDR  RAM BYTES (binary)  HEX    WORD (oooo aa bb iiiiiiii)  INSTRUCTION
+  ----  ------------------  -----  --------------------------  ----------------
+  0x00  00010000 00000101   10 05  0001 00 00 00000101         LDI   R0, 5
+  0x02  11100010 00001000   E2 08  1110 00 10 00001000         CALL  0x08
+  0x04  00110000 11110000   30 F0  0011 00 00 11110000         STORE R0, [0xF0]
+  0x06  11110000 00000000   F0 00  1111 00 00 00000000         HALT
+  0x08  00010100 00000000   14 00  0001 01 00 00000000         LDI   R1, 0
+  0x0A  10100001 00000000   A1 00  1010 00 01 00000000         CMP   R0, R1
+  0x0C  11000000 00011010   C0 1A  1100 00 00 00011010         JZ    0x1A
+  0x0E  11100000 00000000   E0 00  1110 00 00 00000000         PUSH  R0
+  0x10  10010000 00000000   90 00  1001 00 00 00000000         DEC   R0
+  0x12  11100010 00001000   E2 08  1110 00 10 00001000         CALL  0x08
+  0x14  11100101 00000000   E5 00  1110 01 01 00000000         POP   R1
+  0x16  01110001 00000000   71 00  0111 00 01 00000000         MUL   R0, R1
+  0x18  11100011 00000000   E3 00  1110 00 11 00000000         RET
+  0x1A  00010000 00000001   10 01  0001 00 00 00000001         LDI   R0, 1
+  0x1C  11100011 00000000   E3 00  1110 00 11 00000000         RET
+
+[4] THE FOUR PROGRAM SEGMENTS  (256-byte RAM)
+
+   Address  +----------------------+
+   0x00     | CODE          128 B  |  executable: 30 bytes at 0x00-0x1D
+            |                      |  PC = 0x00 at start
+   0x7F     +----------------------+
+   0x80     | HEAP           64 B  |  dynamic memory (unused here: no malloc)
+   0xBF     +----------------------+
+   0xC0     | STACK          48 B  |  return addresses and saved registers
+            |   v grows downward   |  SP = 0xF0 when empty; PUSH/CALL: SP - 1
+   0xEF     +----------------------+
+   0xF0     | DATA           16 B  |  global variables: result @ 0xF0
+   0xFF     +----------------------+
+
+------------------------------------------------------------------------------------------
+ SNAPSHOT 1 of 8   after loading, before the first instruction
+------------------------------------------------------------------------------------------
+  PC=0x00  SP=0xF0  R0=0  R1=0  R2=0  R3=0  Z=0 N=0   call depth 0   instructions 0
+
+  Seg   Addr  Binary             Hex    ASCII  Meaning
+  ----  ----  -----------------  -----  -----  -------------------------------
+  CODE  0x00-0x7F  the executable (30 bytes)
+  Code  0x00  00010000 00000101  10 05  ..     LDI   R0, 5       <- PC (next fetch)
+  Code  0x02  11100010 00001000  E2 08  ..     CALL  0x08
+  Code  0x04  00110000 11110000  30 F0  0.     STORE R0, [0xF0]
+  Code  0x06  11110000 00000000  F0 00  ..     HALT
+  Code  0x08  00010100 00000000  14 00  ..     LDI   R1, 0
+  Code  0x0A  10100001 00000000  A1 00  ..     CMP   R0, R1
+  Code  0x0C  11000000 00011010  C0 1A  ..     JZ    0x1A
+  Code  0x0E  11100000 00000000  E0 00  ..     PUSH  R0
+  Code  0x10  10010000 00000000  90 00  ..     DEC   R0
+  Code  0x12  11100010 00001000  E2 08  ..     CALL  0x08
+  Code  0x14  11100101 00000000  E5 00  ..     POP   R1
+  Code  0x16  01110001 00000000  71 00  q.     MUL   R0, R1
+  Code  0x18  11100011 00000000  E3 00  ..     RET
+  Code  0x1A  00010000 00000001  10 01  ..     LDI   R0, 1
+  Code  0x1C  11100011 00000000  E3 00  ..     RET
+          (rest of Code 0x1E-0x7F: all zero)
+  HEAP  0x80-0xBF  dynamic memory (this program does not allocate any)
+  Heap  0x80  00000000           00     .
+  Heap  0x81  00000000           00     .
+          (rest of Heap 0x82-0xBF: all zero)
+  STACK 0xC0-0xEF  grows down from 0xF0; empty (SP = 0xF0)
+  Stack 0xE4  00000000           00     .
+  Stack 0xE5  00000000           00     .
+  Stack 0xE6  00000000           00     .
+  Stack 0xE7  00000000           00     .
+  Stack 0xE8  00000000           00     .
+  Stack 0xE9  00000000           00     .
+  Stack 0xEA  00000000           00     .
+  Stack 0xEB  00000000           00     .
+  Stack 0xEC  00000000           00     .
+  Stack 0xED  00000000           00     .
+  Stack 0xEE  00000000           00     .
+  Stack 0xEF  00000000           00     .
+          (rest of Stack 0xC0-0xE3: all zero)
+  DATA  0xF0-0xFF  global variables
+  Data  0xF0  00000000           00     .      result
+  Data  0xF1  00000000           00     .
+          (rest of Data 0xF2-0xFF: all zero)
+
+------------------------------------------------------------------------------------------
+ SNAPSHOT 2 of 8   after CALL #1 at 0x02: factorial(5) starts, depth 1
+------------------------------------------------------------------------------------------
+  PC=0x08  SP=0xEF  R0=5  R1=0  R2=0  R3=0  Z=0 N=0   call depth 1   instructions 2
+  ('*' = changed since the previous snapshot)
+
+  Seg   Addr  Binary             Hex    ASCII  Meaning
+  ----  ----  -----------------  -----  -----  -------------------------------
+  CODE  0x00-0x7F  the executable (30 bytes)
+  Code  0x00  00010000 00000101  10 05  ..     LDI   R0, 5
+  Code  0x02  11100010 00001000  E2 08  ..     CALL  0x08
+  Code  0x04  00110000 11110000  30 F0  0.     STORE R0, [0xF0]
+  Code  0x06  11110000 00000000  F0 00  ..     HALT
+  Code  0x08  00010100 00000000  14 00  ..     LDI   R1, 0       <- PC (next fetch)
+  Code  0x0A  10100001 00000000  A1 00  ..     CMP   R0, R1
+  Code  0x0C  11000000 00011010  C0 1A  ..     JZ    0x1A
+  Code  0x0E  11100000 00000000  E0 00  ..     PUSH  R0
+  Code  0x10  10010000 00000000  90 00  ..     DEC   R0
+  Code  0x12  11100010 00001000  E2 08  ..     CALL  0x08
+  Code  0x14  11100101 00000000  E5 00  ..     POP   R1
+  Code  0x16  01110001 00000000  71 00  q.     MUL   R0, R1
+  Code  0x18  11100011 00000000  E3 00  ..     RET
+  Code  0x1A  00010000 00000001  10 01  ..     LDI   R0, 1
+  Code  0x1C  11100011 00000000  E3 00  ..     RET
+          (rest of Code 0x1E-0x7F: all zero)
+  HEAP  0x80-0xBF  dynamic memory (this program does not allocate any)
+  Heap  0x80  00000000           00     .
+  Heap  0x81  00000000           00     .
+          (rest of Heap 0x82-0xBF: all zero)
+  STACK 0xC0-0xEF  grows down from 0xF0; in use 0xEF-0xEF (1 byte)
+  Stack 0xE4  00000000           00     .
+  Stack 0xE5  00000000           00     .
+  Stack 0xE6  00000000           00     .
+  Stack 0xE7  00000000           00     .
+  Stack 0xE8  00000000           00     .
+  Stack 0xE9  00000000           00     .
+  Stack 0xEA  00000000           00     .
+  Stack 0xEB  00000000           00     .
+  Stack 0xEC  00000000           00     .
+  Stack 0xED  00000000           00     .
+  Stack 0xEE  00000000           00     .
+* Stack 0xEF  00000100           04     .      factorial(5): return address 0x04  <- SP
+          (rest of Stack 0xC0-0xE3: all zero)
+  DATA  0xF0-0xFF  global variables
+  Data  0xF0  00000000           00     .      result
+  Data  0xF1  00000000           00     .
+          (rest of Data 0xF2-0xFF: all zero)
+
+------------------------------------------------------------------------------------------
+ SNAPSHOT 3 of 8   after CALL #2 at 0x12: factorial(4) starts, depth 2
+------------------------------------------------------------------------------------------
+  PC=0x08  SP=0xED  R0=4  R1=0  R2=0  R3=0  Z=0 N=0   call depth 2   instructions 8
+  ('*' = changed since the previous snapshot)
+
+  Seg   Addr  Binary             Hex    ASCII  Meaning
+  ----  ----  -----------------  -----  -----  -------------------------------
+  CODE  0x00-0x7F  the executable (30 bytes)
+  Code  0x00  00010000 00000101  10 05  ..     LDI   R0, 5
+  Code  0x02  11100010 00001000  E2 08  ..     CALL  0x08
+  Code  0x04  00110000 11110000  30 F0  0.     STORE R0, [0xF0]
+  Code  0x06  11110000 00000000  F0 00  ..     HALT
+  Code  0x08  00010100 00000000  14 00  ..     LDI   R1, 0       <- PC (next fetch)
+  Code  0x0A  10100001 00000000  A1 00  ..     CMP   R0, R1
+  Code  0x0C  11000000 00011010  C0 1A  ..     JZ    0x1A
+  Code  0x0E  11100000 00000000  E0 00  ..     PUSH  R0
+  Code  0x10  10010000 00000000  90 00  ..     DEC   R0
+  Code  0x12  11100010 00001000  E2 08  ..     CALL  0x08
+  Code  0x14  11100101 00000000  E5 00  ..     POP   R1
+  Code  0x16  01110001 00000000  71 00  q.     MUL   R0, R1
+  Code  0x18  11100011 00000000  E3 00  ..     RET
+  Code  0x1A  00010000 00000001  10 01  ..     LDI   R0, 1
+  Code  0x1C  11100011 00000000  E3 00  ..     RET
+          (rest of Code 0x1E-0x7F: all zero)
+  HEAP  0x80-0xBF  dynamic memory (this program does not allocate any)
+  Heap  0x80  00000000           00     .
+  Heap  0x81  00000000           00     .
+          (rest of Heap 0x82-0xBF: all zero)
+  STACK 0xC0-0xEF  grows down from 0xF0; in use 0xED-0xEF (3 bytes)
+  Stack 0xE4  00000000           00     .
+  Stack 0xE5  00000000           00     .
+  Stack 0xE6  00000000           00     .
+  Stack 0xE7  00000000           00     .
+  Stack 0xE8  00000000           00     .
+  Stack 0xE9  00000000           00     .
+  Stack 0xEA  00000000           00     .
+  Stack 0xEB  00000000           00     .
+  Stack 0xEC  00000000           00     .
+* Stack 0xED  00010100           14     .      factorial(4): return address 0x14  <- SP
+* Stack 0xEE  00000101           05     .      factorial(5): saved n = 5
+  Stack 0xEF  00000100           04     .      factorial(5): return address 0x04
+          (rest of Stack 0xC0-0xE3: all zero)
+  DATA  0xF0-0xFF  global variables
+  Data  0xF0  00000000           00     .      result
+  Data  0xF1  00000000           00     .
+          (rest of Data 0xF2-0xFF: all zero)
+
+------------------------------------------------------------------------------------------
+ SNAPSHOT 4 of 8   after CALL #3 at 0x12: factorial(3) starts, depth 3
+------------------------------------------------------------------------------------------
+  PC=0x08  SP=0xEB  R0=3  R1=0  R2=0  R3=0  Z=0 N=0   call depth 3   instructions 14
+  ('*' = changed since the previous snapshot)
+
+  Seg   Addr  Binary             Hex    ASCII  Meaning
+  ----  ----  -----------------  -----  -----  -------------------------------
+  CODE  0x00-0x7F  the executable (30 bytes)
+  Code  0x00  00010000 00000101  10 05  ..     LDI   R0, 5
+  Code  0x02  11100010 00001000  E2 08  ..     CALL  0x08
+  Code  0x04  00110000 11110000  30 F0  0.     STORE R0, [0xF0]
+  Code  0x06  11110000 00000000  F0 00  ..     HALT
+  Code  0x08  00010100 00000000  14 00  ..     LDI   R1, 0       <- PC (next fetch)
+  Code  0x0A  10100001 00000000  A1 00  ..     CMP   R0, R1
+  Code  0x0C  11000000 00011010  C0 1A  ..     JZ    0x1A
+  Code  0x0E  11100000 00000000  E0 00  ..     PUSH  R0
+  Code  0x10  10010000 00000000  90 00  ..     DEC   R0
+  Code  0x12  11100010 00001000  E2 08  ..     CALL  0x08
+  Code  0x14  11100101 00000000  E5 00  ..     POP   R1
+  Code  0x16  01110001 00000000  71 00  q.     MUL   R0, R1
+  Code  0x18  11100011 00000000  E3 00  ..     RET
+  Code  0x1A  00010000 00000001  10 01  ..     LDI   R0, 1
+  Code  0x1C  11100011 00000000  E3 00  ..     RET
+          (rest of Code 0x1E-0x7F: all zero)
+  HEAP  0x80-0xBF  dynamic memory (this program does not allocate any)
+  Heap  0x80  00000000           00     .
+  Heap  0x81  00000000           00     .
+          (rest of Heap 0x82-0xBF: all zero)
+  STACK 0xC0-0xEF  grows down from 0xF0; in use 0xEB-0xEF (5 bytes)
+  Stack 0xE4  00000000           00     .
+  Stack 0xE5  00000000           00     .
+  Stack 0xE6  00000000           00     .
+  Stack 0xE7  00000000           00     .
+  Stack 0xE8  00000000           00     .
+  Stack 0xE9  00000000           00     .
+  Stack 0xEA  00000000           00     .
+* Stack 0xEB  00010100           14     .      factorial(3): return address 0x14  <- SP
+* Stack 0xEC  00000100           04     .      factorial(4): saved n = 4
+  Stack 0xED  00010100           14     .      factorial(4): return address 0x14
+  Stack 0xEE  00000101           05     .      factorial(5): saved n = 5
+  Stack 0xEF  00000100           04     .      factorial(5): return address 0x04
+          (rest of Stack 0xC0-0xE3: all zero)
+  DATA  0xF0-0xFF  global variables
+  Data  0xF0  00000000           00     .      result
+  Data  0xF1  00000000           00     .
+          (rest of Data 0xF2-0xFF: all zero)
+
+------------------------------------------------------------------------------------------
+ SNAPSHOT 5 of 8   after CALL #4 at 0x12: factorial(2) starts, depth 4
+------------------------------------------------------------------------------------------
+  PC=0x08  SP=0xE9  R0=2  R1=0  R2=0  R3=0  Z=0 N=0   call depth 4   instructions 20
+  ('*' = changed since the previous snapshot)
+
+  Seg   Addr  Binary             Hex    ASCII  Meaning
+  ----  ----  -----------------  -----  -----  -------------------------------
+  CODE  0x00-0x7F  the executable (30 bytes)
+  Code  0x00  00010000 00000101  10 05  ..     LDI   R0, 5
+  Code  0x02  11100010 00001000  E2 08  ..     CALL  0x08
+  Code  0x04  00110000 11110000  30 F0  0.     STORE R0, [0xF0]
+  Code  0x06  11110000 00000000  F0 00  ..     HALT
+  Code  0x08  00010100 00000000  14 00  ..     LDI   R1, 0       <- PC (next fetch)
+  Code  0x0A  10100001 00000000  A1 00  ..     CMP   R0, R1
+  Code  0x0C  11000000 00011010  C0 1A  ..     JZ    0x1A
+  Code  0x0E  11100000 00000000  E0 00  ..     PUSH  R0
+  Code  0x10  10010000 00000000  90 00  ..     DEC   R0
+  Code  0x12  11100010 00001000  E2 08  ..     CALL  0x08
+  Code  0x14  11100101 00000000  E5 00  ..     POP   R1
+  Code  0x16  01110001 00000000  71 00  q.     MUL   R0, R1
+  Code  0x18  11100011 00000000  E3 00  ..     RET
+  Code  0x1A  00010000 00000001  10 01  ..     LDI   R0, 1
+  Code  0x1C  11100011 00000000  E3 00  ..     RET
+          (rest of Code 0x1E-0x7F: all zero)
+  HEAP  0x80-0xBF  dynamic memory (this program does not allocate any)
+  Heap  0x80  00000000           00     .
+  Heap  0x81  00000000           00     .
+          (rest of Heap 0x82-0xBF: all zero)
+  STACK 0xC0-0xEF  grows down from 0xF0; in use 0xE9-0xEF (7 bytes)
+  Stack 0xE4  00000000           00     .
+  Stack 0xE5  00000000           00     .
+  Stack 0xE6  00000000           00     .
+  Stack 0xE7  00000000           00     .
+  Stack 0xE8  00000000           00     .
+* Stack 0xE9  00010100           14     .      factorial(2): return address 0x14  <- SP
+* Stack 0xEA  00000011           03     .      factorial(3): saved n = 3
+  Stack 0xEB  00010100           14     .      factorial(3): return address 0x14
+  Stack 0xEC  00000100           04     .      factorial(4): saved n = 4
+  Stack 0xED  00010100           14     .      factorial(4): return address 0x14
+  Stack 0xEE  00000101           05     .      factorial(5): saved n = 5
+  Stack 0xEF  00000100           04     .      factorial(5): return address 0x04
+          (rest of Stack 0xC0-0xE3: all zero)
+  DATA  0xF0-0xFF  global variables
+  Data  0xF0  00000000           00     .      result
+  Data  0xF1  00000000           00     .
+          (rest of Data 0xF2-0xFF: all zero)
+
+------------------------------------------------------------------------------------------
+ SNAPSHOT 6 of 8   after CALL #5 at 0x12: factorial(1) starts, depth 5
+------------------------------------------------------------------------------------------
+  PC=0x08  SP=0xE7  R0=1  R1=0  R2=0  R3=0  Z=0 N=0   call depth 5   instructions 26
+  ('*' = changed since the previous snapshot)
+
+  Seg   Addr  Binary             Hex    ASCII  Meaning
+  ----  ----  -----------------  -----  -----  -------------------------------
+  CODE  0x00-0x7F  the executable (30 bytes)
+  Code  0x00  00010000 00000101  10 05  ..     LDI   R0, 5
+  Code  0x02  11100010 00001000  E2 08  ..     CALL  0x08
+  Code  0x04  00110000 11110000  30 F0  0.     STORE R0, [0xF0]
+  Code  0x06  11110000 00000000  F0 00  ..     HALT
+  Code  0x08  00010100 00000000  14 00  ..     LDI   R1, 0       <- PC (next fetch)
+  Code  0x0A  10100001 00000000  A1 00  ..     CMP   R0, R1
+  Code  0x0C  11000000 00011010  C0 1A  ..     JZ    0x1A
+  Code  0x0E  11100000 00000000  E0 00  ..     PUSH  R0
+  Code  0x10  10010000 00000000  90 00  ..     DEC   R0
+  Code  0x12  11100010 00001000  E2 08  ..     CALL  0x08
+  Code  0x14  11100101 00000000  E5 00  ..     POP   R1
+  Code  0x16  01110001 00000000  71 00  q.     MUL   R0, R1
+  Code  0x18  11100011 00000000  E3 00  ..     RET
+  Code  0x1A  00010000 00000001  10 01  ..     LDI   R0, 1
+  Code  0x1C  11100011 00000000  E3 00  ..     RET
+          (rest of Code 0x1E-0x7F: all zero)
+  HEAP  0x80-0xBF  dynamic memory (this program does not allocate any)
+  Heap  0x80  00000000           00     .
+  Heap  0x81  00000000           00     .
+          (rest of Heap 0x82-0xBF: all zero)
+  STACK 0xC0-0xEF  grows down from 0xF0; in use 0xE7-0xEF (9 bytes)
+  Stack 0xE4  00000000           00     .
+  Stack 0xE5  00000000           00     .
+  Stack 0xE6  00000000           00     .
+* Stack 0xE7  00010100           14     .      factorial(1): return address 0x14  <- SP
+* Stack 0xE8  00000010           02     .      factorial(2): saved n = 2
+  Stack 0xE9  00010100           14     .      factorial(2): return address 0x14
+  Stack 0xEA  00000011           03     .      factorial(3): saved n = 3
+  Stack 0xEB  00010100           14     .      factorial(3): return address 0x14
+  Stack 0xEC  00000100           04     .      factorial(4): saved n = 4
+  Stack 0xED  00010100           14     .      factorial(4): return address 0x14
+  Stack 0xEE  00000101           05     .      factorial(5): saved n = 5
+  Stack 0xEF  00000100           04     .      factorial(5): return address 0x04
+          (rest of Stack 0xC0-0xE3: all zero)
+  DATA  0xF0-0xFF  global variables
+  Data  0xF0  00000000           00     .      result
+  Data  0xF1  00000000           00     .
+          (rest of Data 0xF2-0xFF: all zero)
+
+------------------------------------------------------------------------------------------
+ SNAPSHOT 7 of 8   after CALL #6 at 0x12: factorial(0) starts, depth 6
+------------------------------------------------------------------------------------------
+  PC=0x08  SP=0xE5  R0=0  R1=0  R2=0  R3=0  Z=1 N=0   call depth 6   instructions 32
+  ('*' = changed since the previous snapshot)
+
+  Seg   Addr  Binary             Hex    ASCII  Meaning
+  ----  ----  -----------------  -----  -----  -------------------------------
+  CODE  0x00-0x7F  the executable (30 bytes)
+  Code  0x00  00010000 00000101  10 05  ..     LDI   R0, 5
+  Code  0x02  11100010 00001000  E2 08  ..     CALL  0x08
+  Code  0x04  00110000 11110000  30 F0  0.     STORE R0, [0xF0]
+  Code  0x06  11110000 00000000  F0 00  ..     HALT
+  Code  0x08  00010100 00000000  14 00  ..     LDI   R1, 0       <- PC (next fetch)
+  Code  0x0A  10100001 00000000  A1 00  ..     CMP   R0, R1
+  Code  0x0C  11000000 00011010  C0 1A  ..     JZ    0x1A
+  Code  0x0E  11100000 00000000  E0 00  ..     PUSH  R0
+  Code  0x10  10010000 00000000  90 00  ..     DEC   R0
+  Code  0x12  11100010 00001000  E2 08  ..     CALL  0x08
+  Code  0x14  11100101 00000000  E5 00  ..     POP   R1
+  Code  0x16  01110001 00000000  71 00  q.     MUL   R0, R1
+  Code  0x18  11100011 00000000  E3 00  ..     RET
+  Code  0x1A  00010000 00000001  10 01  ..     LDI   R0, 1
+  Code  0x1C  11100011 00000000  E3 00  ..     RET
+          (rest of Code 0x1E-0x7F: all zero)
+  HEAP  0x80-0xBF  dynamic memory (this program does not allocate any)
+  Heap  0x80  00000000           00     .
+  Heap  0x81  00000000           00     .
+          (rest of Heap 0x82-0xBF: all zero)
+  STACK 0xC0-0xEF  grows down from 0xF0; in use 0xE5-0xEF (11 bytes)
+  Stack 0xE4  00000000           00     .
+* Stack 0xE5  00010100           14     .      factorial(0): return address 0x14  <- SP
+* Stack 0xE6  00000001           01     .      factorial(1): saved n = 1
+  Stack 0xE7  00010100           14     .      factorial(1): return address 0x14
+  Stack 0xE8  00000010           02     .      factorial(2): saved n = 2
+  Stack 0xE9  00010100           14     .      factorial(2): return address 0x14
+  Stack 0xEA  00000011           03     .      factorial(3): saved n = 3
+  Stack 0xEB  00010100           14     .      factorial(3): return address 0x14
+  Stack 0xEC  00000100           04     .      factorial(4): saved n = 4
+  Stack 0xED  00010100           14     .      factorial(4): return address 0x14
+  Stack 0xEE  00000101           05     .      factorial(5): saved n = 5
+  Stack 0xEF  00000100           04     .      factorial(5): return address 0x04
+          (rest of Stack 0xC0-0xE3: all zero)
+  DATA  0xF0-0xFF  global variables
+  Data  0xF0  00000000           00     .      result
+  Data  0xF1  00000000           00     .
+          (rest of Data 0xF2-0xFF: all zero)
+
+------------------------------------------------------------------------------------------
+ SNAPSHOT 8 of 8   program end (after HALT)
+------------------------------------------------------------------------------------------
+  PC=0x06  SP=0xF0  R0=120  R1=5  R2=0  R3=0  Z=0 N=0   call depth 0   instructions 54
+  ('*' = changed since the previous snapshot)
+
+  Seg   Addr  Binary             Hex    ASCII  Meaning
+  ----  ----  -----------------  -----  -----  -------------------------------
+  CODE  0x00-0x7F  the executable (30 bytes)
+  Code  0x00  00010000 00000101  10 05  ..     LDI   R0, 5
+  Code  0x02  11100010 00001000  E2 08  ..     CALL  0x08
+  Code  0x04  00110000 11110000  30 F0  0.     STORE R0, [0xF0]
+  Code  0x06  11110000 00000000  F0 00  ..     HALT              <- PC (halted)
+  Code  0x08  00010100 00000000  14 00  ..     LDI   R1, 0
+  Code  0x0A  10100001 00000000  A1 00  ..     CMP   R0, R1
+  Code  0x0C  11000000 00011010  C0 1A  ..     JZ    0x1A
+  Code  0x0E  11100000 00000000  E0 00  ..     PUSH  R0
+  Code  0x10  10010000 00000000  90 00  ..     DEC   R0
+  Code  0x12  11100010 00001000  E2 08  ..     CALL  0x08
+  Code  0x14  11100101 00000000  E5 00  ..     POP   R1
+  Code  0x16  01110001 00000000  71 00  q.     MUL   R0, R1
+  Code  0x18  11100011 00000000  E3 00  ..     RET
+  Code  0x1A  00010000 00000001  10 01  ..     LDI   R0, 1
+  Code  0x1C  11100011 00000000  E3 00  ..     RET
+          (rest of Code 0x1E-0x7F: all zero)
+  HEAP  0x80-0xBF  dynamic memory (this program does not allocate any)
+  Heap  0x80  00000000           00     .
+  Heap  0x81  00000000           00     .
+          (rest of Heap 0x82-0xBF: all zero)
+  STACK 0xC0-0xEF  grows down from 0xF0; empty (SP = 0xF0)
+  Stack 0xE4  00000000           00     .
+  Stack 0xE5  00010100           14     .      (free) old return address 0x14
+  Stack 0xE6  00000001           01     .      (free) old saved n = 1
+  Stack 0xE7  00010100           14     .      (free) old return address 0x14
+  Stack 0xE8  00000010           02     .      (free) old saved n = 2
+  Stack 0xE9  00010100           14     .      (free) old return address 0x14
+  Stack 0xEA  00000011           03     .      (free) old saved n = 3
+  Stack 0xEB  00010100           14     .      (free) old return address 0x14
+  Stack 0xEC  00000100           04     .      (free) old saved n = 4
+  Stack 0xED  00010100           14     .      (free) old return address 0x14
+  Stack 0xEE  00000101           05     .      (free) old saved n = 5
+  Stack 0xEF  00000100           04     .      (free) old return address 0x04
+          (rest of Stack 0xC0-0xE3: all zero)
+  DATA  0xF0-0xFF  global variables
+* Data  0xF0  01111000           78     x      result
+  Data  0xF1  00000000           00     .
+          (rest of Data 0xF2-0xFF: all zero)
+
+==========================================================================================
+ SUMMARY
+   Calls and returns
+     CALL #1 at 0x02   factorial(5)   depth 1   returned R0 = 120
+     CALL #2 at 0x12   factorial(4)   depth 2   returned R0 =  24
+     CALL #3 at 0x12   factorial(3)   depth 3   returned R0 =   6
+     CALL #4 at 0x12   factorial(2)   depth 4   returned R0 =   2
+     CALL #5 at 0x12   factorial(1)   depth 5   returned R0 =   1
+     CALL #6 at 0x12   factorial(0)   depth 6   returned R0 =   1   (base case)
+   CALL instructions executed : 6
+   deepest call depth         : 6
+   lowest SP                  : 0xE5 (11 bytes of stack used at most)
+   instructions executed      : 54 (216 clock cycles)
+   final SP                   : 0xF0 (stack empty again)
+ RESULT  result = RAM[0xF0] = 01111000 = 0x78 = 120 = 'x'   expected 120 -> PASS
+==========================================================================================

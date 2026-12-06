@@ -1,10 +1,10 @@
-# MiniCPU-8 -- build and run
+# MiniCPU-8
 #
 #   make            build ./minicpu
-#   make run        run both programs (full trace)
+#   make run        run all three programs (full trace)
 #   make test       build and run the automated tests
 #   make traces     save the traces to output/
-#   make check-c    compile and run the original C program (add.c) natively
+#   make check-c    build add.c and factorial.c with the normal compiler to compare
 #   make zip        create the submission zip
 #   make clean      remove build files
 
@@ -36,19 +36,22 @@ traces: minicpu
 	@mkdir -p output
 	./minicpu add > output/add_trace.txt
 	./minicpu mul > output/multiply_trace.txt
+	./minicpu fact > output/factorial_trace.txt
+	./minicpu layout > output/factorial_layout.txt
 	./minicpu     > output/full_run.txt
 	@echo "traces written to output/"
 
 check-c:
 	@mkdir -p build
 	$(CC) $(CFLAGS) programs/add.c -o build/add && ./build/add
+	$(CC) $(CFLAGS) programs/factorial.c -o build/factorial && ./build/factorial
 
-# the zip unpacks into one folder, MiniCPU-8/
+# everything goes inside a MiniCPU-8/ folder in the zip
 zip: traces
 	rm -rf build/MiniCPU-8 MiniCPU-8.zip
 	mkdir -p build/MiniCPU-8/docs
 	cp -R README.md Makefile src tests programs output build/MiniCPU-8/
-	cp docs/CPU_Design_Report.pdf build/MiniCPU-8/docs/
+	cp docs/*.pdf build/MiniCPU-8/docs/
 	cd build && zip -qr ../MiniCPU-8.zip MiniCPU-8
 	@echo "created MiniCPU-8.zip"
 
