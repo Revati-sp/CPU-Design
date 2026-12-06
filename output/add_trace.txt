@@ -59,6 +59,7 @@
     IR  = 0010000011110000 0x20F0*        R1 = 00000000  0x00    0
     MAR = 11110000         0xF0*          R2 = 00000000  0x00    0
     MDR = 00101000         0x28*          R3 = 00000000  0x00    0
+    SP  = 11110000         0xF0
   ALU   : not used by this instruction
   FLAGS : Z = 0   N = 0      CLOCK: 4 cycles
 
@@ -93,6 +94,7 @@
     IR  = 0010010011110001 0x24F1*        R1 = 00011001  0x19   25*
     MAR = 11110001         0xF1*          R2 = 00000000  0x00    0
     MDR = 00011001         0x19*          R3 = 00000000  0x00    0
+    SP  = 11110000         0xF0
   ALU   : not used by this instruction
   FLAGS : Z = 0   N = 0      CLOCK: 8 cycles
 
@@ -127,6 +129,7 @@
     IR  = 0101000100000000 0x5100*        R1 = 00011001  0x19   25
     MAR = 00000101         0x05*          R2 = 00000000  0x00    0
     MDR = 00000000         0x00*          R3 = 00000000  0x00    0
+    SP  = 11110000         0xF0
   ALU   : ADD  A = 00101000 (40) + B = 00011001 (25) -> Y = 01000001 (65)
   FLAGS : Z = 0   N = 0      CLOCK: 12 cycles
 
@@ -161,6 +164,7 @@
     IR  = 0011000011110010 0x30F2*        R1 = 00011001  0x19   25
     MAR = 11110010         0xF2*          R2 = 00000000  0x00    0
     MDR = 01000001         0x41*          R3 = 00000000  0x00    0
+    SP  = 11110000         0xF0
   ALU   : not used by this instruction
   FLAGS : Z = 0   N = 0      CLOCK: 16 cycles
 
@@ -195,6 +199,7 @@
     IR  = 1111000000000000 0xF000*        R1 = 00011001  0x19   25
     MAR = 00001001         0x09*          R2 = 00000000  0x00    0
     MDR = 00000000         0x00*          R3 = 00000000  0x00    0
+    SP  = 11110000         0xF0
   ALU   : not used by this instruction
   FLAGS : Z = 0   N = 0      CLOCK: 20 cycles     >>> CPU HALTED
 

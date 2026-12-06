@@ -1,20 +1,20 @@
 /*
- * machine.c -- RAM, BUS, ALU and CPU of MiniCPU-8, all in one place.
- *
- * The CPU runs one clock cycle per call to cpu_clock_tick():
+ * RAM, bus, ALU and CPU. Each call to cpu_clock_tick() is one clock cycle:
  *
  *   cycle 1  FETCH (hi)  MAR <- PC, MDR <- RAM[MAR] (bus READ), IR[15:8] <- MDR, PC++
  *   cycle 2  FETCH (lo)  MAR <- PC, MDR <- RAM[MAR] (bus READ), IR[7:0]  <- MDR, PC++
- *   cycle 3  DECODE      opcode, ra, rb, imm8 <- IR ; check the word is legal
- *   cycle 4  EXECUTE     do the operation (ALU, bus READ/WRITE, or PC change)
+ *   cycle 3  DECODE      split IR into opcode, ra, rb, imm8 and check it's legal
+ *   cycle 4  EXECUTE     ALU op, memory access, or a PC change
  *
- * No library functions are used in this file.
+ * Stack is at 0xC0-0xEF and grows downward. PUSH/CALL decrement SP and
+ * then write; POP/RET read and then increment. Empty stack means SP = 0xF0.
+ *
+ * Deliberately no library calls in here, it's all plain C.
  */
 #include "machine.h"
 
-/* ======================================================================= */
-/* RAM                                                                     */
-/* ======================================================================= */
+/* ---- RAM ---- */
+
 void ram_clear(RAM *ram)
 {
     int i;
@@ -22,16 +22,15 @@ void ram_clear(RAM *ram)
         ram->cell[i] = 0;
 }
 
-/* ======================================================================= */
-/* BUS                                                                     */
-/* ======================================================================= */
+/* ---- bus ---- */
+
 void bus_init(Bus *bus, RAM *ram)
 {
     bus->ram = ram;
     bus_idle(bus);
 }
 
-/* Nothing on the bus this cycle. */
+/* nothing happening on the bus */
 void bus_idle(Bus *bus)
 {
     bus->address = 0;
@@ -39,7 +38,7 @@ void bus_idle(Bus *bus)
     bus->control = BUS_IDLE;
 }
 
-/* READ cycle: put address on the bus, RAM answers on the data lines. */
+/* read: address goes out, RAM puts the byte on the data lines */
 u8 bus_read(Bus *bus, u8 address)
 {
     bus->address = address;
@@ -48,7 +47,7 @@ u8 bus_read(Bus *bus, u8 address)
     return bus->data;
 }
 
-/* WRITE cycle: put address and data on the bus, RAM stores the data. */
+/* write: address and data go out together and RAM latches the byte */
 void bus_write(Bus *bus, u8 address, u8 data)
 {
     bus->address = address;
@@ -57,12 +56,11 @@ void bus_write(Bus *bus, u8 address, u8 data)
     bus->ram->cell[address] = data;
 }
 
-/* ======================================================================= */
-/* ALU                                                                     */
-/* ======================================================================= */
+/* ---- ALU ---- */
+
 u8 alu_compute(ALU *alu, AluOp op, u8 a, u8 b)
 {
-    unsigned int y;              /* wide result, cut to 8 bits below */
+    unsigned int y;              /* computed wide, truncated below */
 
     switch (op) {
     case ALU_ADD: y = a + b;  break;
@@ -70,26 +68,26 @@ u8 alu_compute(ALU *alu, AluOp op, u8 a, u8 b)
     case ALU_MUL: y = a * b;  break;
     case ALU_INC: y = a + 1;  break;
     case ALU_DEC: y = a - 1;  break;
-    case ALU_CMP: y = a - b;  break;   /* like SUB, result only used for flags */
+    case ALU_CMP: y = a - b;  break;   /* same as SUB, caller just ignores y */
     default:      y = 0;      break;
     }
 
     alu->op = op;
     alu->a  = a;
     alu->b  = b;
-    alu->y  = (u8)(y & 0xFF);          /* 8-bit result, wraps modulo 256 */
-    alu->z  = (alu->y == 0);           /* Z = result is zero             */
-    alu->n  = (alu->y >> 7) & 1;       /* N = sign bit (bit 7)           */
+    alu->y  = (u8)(y & 0xFF);          /* keep the low 8 bits */
+    alu->z  = (alu->y == 0);
+    alu->n  = (alu->y >> 7) & 1;       /* sign bit */
     return alu->y;
 }
 
-/* ======================================================================= */
-/* CPU                                                                     */
-/* ======================================================================= */
+/* ---- CPU ---- */
+
 void cpu_reset(CPU *cpu, Bus *bus)
 {
     int i;
-    cpu->pc = 0;  cpu->ir = 0;  cpu->mar = 0;  cpu->mdr = 0;
+    cpu->pc = CODE_START;  cpu->sp = SP_EMPTY;
+    cpu->ir = 0;  cpu->mar = 0;  cpu->mdr = 0;
     for (i = 0; i < NUM_REGS; i++)
         cpu->r[i] = 0;
     cpu->z = 0;   cpu->n = 0;
@@ -103,26 +101,75 @@ void cpu_reset(CPU *cpu, Bus *bus)
     cpu->bus    = bus;
 }
 
-/* Stop the CPU because of an illegal state. */
+/* something illegal happened, stop the machine */
 static void cpu_fault(CPU *cpu, Fault f)
 {
     cpu->fault  = f;
     cpu->halted = 1;
 }
 
-/* ALU instruction: Ra <- Ra (op) Rb, copy ALU flags into the flags register. */
+/* Ra <- Ra op Rb, then copy the ALU flags into Z/N.
+   INC and DEC are done as +1 / -1 so they go through the ALU too. */
 static void execute_alu(CPU *cpu, AluOp op, int write_back)
 {
     u8 b = (op == ALU_INC || op == ALU_DEC) ? 1 : cpu->r[cpu->rb];
     u8 y = alu_compute(&cpu->alu, op, cpu->r[cpu->ra], b);
 
-    if (write_back)                    /* CMP keeps Ra unchanged */
+    if (write_back)                    /* false for CMP */
         cpu->r[cpu->ra] = y;
     cpu->z = cpu->alu.z;
     cpu->n = cpu->alu.n;
 }
 
-/* Cycle 4: carry out the decoded instruction. */
+/* used by PUSH and CALL: decrement SP, then write the byte there */
+static void stack_push(CPU *cpu, u8 value)
+{
+    if (cpu->sp == STACK_START) {            /* one more would land in the heap */
+        cpu_fault(cpu, FAULT_STACK_OVERFLOW);
+        return;
+    }
+    cpu->sp--;
+    cpu->mar = cpu->sp;
+    cpu->mdr = value;
+    bus_write(cpu->bus, cpu->mar, cpu->mdr);
+}
+
+/* used by POP and RET: read the top byte, then increment SP */
+static u8 stack_pop(CPU *cpu)
+{
+    if (cpu->sp == SP_EMPTY) {
+        cpu_fault(cpu, FAULT_STACK_UNDERFLOW);
+        return 0;
+    }
+    cpu->mar = cpu->sp;
+    cpu->mdr = bus_read(cpu->bus, cpu->mar);
+    cpu->sp++;
+    return cpu->mdr;
+}
+
+/* opcode 1110 - rb tells us which stack op */
+static void execute_stack(CPU *cpu)
+{
+    u8 value;
+
+    switch (cpu->rb) {
+    case STK_PUSH: stack_push(cpu, cpu->r[cpu->ra]);          break;
+    case STK_POP:  value = stack_pop(cpu);
+                   if (!cpu->halted)
+                       cpu->r[cpu->ra] = value;
+                   break;
+    case STK_CALL: stack_push(cpu, cpu->pc);                  /* PC already points past the CALL */
+                   if (!cpu->halted)
+                       cpu->pc = cpu->imm;
+                   break;
+    case STK_RET:  value = stack_pop(cpu);
+                   if (!cpu->halted)
+                       cpu->pc = value;
+                   break;
+    }
+}
+
+/* cycle 4 */
 static void execute(CPU *cpu)
 {
     Bus *bus = cpu->bus;
@@ -131,13 +178,13 @@ static void execute(CPU *cpu)
     switch (cpu->opcode) {
     case OP_NOP:                                              break;
     case OP_LDI:   cpu->r[ra] = cpu->imm;                     break;
-    case OP_LOAD:  cpu->mar = cpu->imm;                       /* address -> MAR   */
-                   cpu->mdr = bus_read(bus, cpu->mar);        /* bus READ -> MDR  */
-                   cpu->r[ra] = cpu->mdr;                     /* MDR -> Ra        */
+    case OP_LOAD:  cpu->mar = cpu->imm;
+                   cpu->mdr = bus_read(bus, cpu->mar);
+                   cpu->r[ra] = cpu->mdr;
                    break;
-    case OP_STORE: cpu->mar = cpu->imm;                       /* address -> MAR   */
-                   cpu->mdr = cpu->r[ra];                     /* Ra -> MDR        */
-                   bus_write(bus, cpu->mar, cpu->mdr);        /* bus WRITE        */
+    case OP_STORE: cpu->mar = cpu->imm;
+                   cpu->mdr = cpu->r[ra];
+                   bus_write(bus, cpu->mar, cpu->mdr);
                    break;
     case OP_MOV:   cpu->r[ra] = cpu->r[cpu->rb];              break;
     case OP_ADD:   execute_alu(cpu, ALU_ADD, 1);              break;
@@ -149,14 +196,14 @@ static void execute(CPU *cpu)
     case OP_JMP:   cpu->pc = cpu->imm;                        break;
     case OP_JZ:    if (cpu->z)  cpu->pc = cpu->imm;           break;
     case OP_JNZ:   if (!cpu->z) cpu->pc = cpu->imm;           break;
-    case OP_HALT:  cpu->pc = (u8)(cpu->pc - 2);               /* PC stays on HALT */
+    case OP_STACK: execute_stack(cpu);                        break;
+    case OP_HALT:  cpu->pc = (u8)(cpu->pc - 2);               /* back up so PC shows the HALT */
                    cpu->halted = 1;
                    break;
-    default:       cpu_fault(cpu, FAULT_BAD_OPCODE);          break;
     }
 }
 
-/* Run exactly one clock cycle. Returns the phase that was executed. */
+/* Advance the CPU by one clock cycle and return which phase that was. */
 Phase cpu_clock_tick(CPU *cpu)
 {
     Phase now = cpu->phase;
@@ -164,19 +211,19 @@ Phase cpu_clock_tick(CPU *cpu)
     if (cpu->halted)
         return now;
 
-    bus_idle(cpu->bus);                 /* bus is free unless this cycle uses it */
+    bus_idle(cpu->bus);                 /* cleared every cycle so the trace only shows real traffic */
     cpu->clock++;
 
     switch (now) {
     case PHASE_FETCH_HI:
-        if (cpu->pc & 1) {              /* instructions start at even addresses */
+        if (cpu->pc & 1) {              /* a jump to an odd address */
             cpu_fault(cpu, FAULT_BAD_PC);
             break;
         }
-        cpu->alu.op = ALU_NONE;         /* new instruction: ALU not used yet */
+        cpu->alu.op = ALU_NONE;         /* so the display doesn't show the last instruction's ALU op */
         cpu->mar = cpu->pc;
         cpu->mdr = bus_read(cpu->bus, cpu->mar);
-        cpu->ir  = (u16)(cpu->mdr << 8);            /* high byte */
+        cpu->ir  = (u16)(cpu->mdr << 8);            /* top half */
         cpu->pc++;
         cpu->phase = PHASE_FETCH_LO;
         break;
@@ -184,7 +231,7 @@ Phase cpu_clock_tick(CPU *cpu)
     case PHASE_FETCH_LO:
         cpu->mar = cpu->pc;
         cpu->mdr = bus_read(cpu->bus, cpu->mar);
-        cpu->ir  = (u16)(cpu->ir | cpu->mdr);       /* low byte */
+        cpu->ir  = (u16)(cpu->ir | cpu->mdr);       /* bottom half */
         cpu->pc++;
         cpu->phase = PHASE_DECODE;
         break;
@@ -194,9 +241,7 @@ Phase cpu_clock_tick(CPU *cpu)
         cpu->ra     = RA(cpu->ir);
         cpu->rb     = RB(cpu->ir);
         cpu->imm    = IMM(cpu->ir);
-        if (ISA[cpu->opcode].format == F_INVALID)
-            cpu_fault(cpu, FAULT_BAD_OPCODE);
-        else if (!isa_valid(cpu->ir))
+        if (!isa_valid(cpu->ir))
             cpu_fault(cpu, FAULT_RESERVED_BITS);
         cpu->phase = PHASE_EXECUTE;
         break;

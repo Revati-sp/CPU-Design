@@ -1,38 +1,42 @@
 /*
- * programs.h -- demo programs, hand-translated into MiniCPU-8 binary.
- * Program 1 is written in C, Program 2 directly in assembly.
+ * The demo programs, already translated (by hand) into machine code.
  */
 #ifndef PROGRAMS_H
 #define PROGRAMS_H
 
 #include "machine.h"
 
-/* One initialised data byte (a variable living in RAM). */
+/* a variable in RAM with its starting value */
 typedef struct {
-    u8          addr;    /* RAM address              */
-    u8          value;   /* initial value            */
-    const char *name;    /* variable name            */
+    u8          addr;
+    u8          value;
+    const char *name;
 } DataByte;
 
 typedef struct {
-    const char  *key;          /* command-line name, e.g. "add"            */
-    const char  *title;        /* e.g. "ADD two numbers"                   */
-    const char  *lang;         /* source language: "C" or "ASSEMBLY"       */
-    const char  *src_file;     /* path of the original source program      */
-    const char **source;       /* source lines shown in the trace (NULL-ended) */
-    const u16   *code;         /* hand-encoded instruction words           */
-    const char **meaning;      /* meaning of each instruction              */
-    int          code_len;     /* number of instruction words              */
-    const DataByte *data;      /* initialised variables                    */
+    const char  *key;          /* what you type on the command line */
+    const char  *title;
+    const char  *lang;         /* "C" or "ASSEMBLY" */
+    const char  *src_file;
+    const char **source;       /* source listing for the printout, ends with 0 */
+    const u16   *code;
+    const char **meaning;      /* one comment per instruction word */
+    int          code_len;
+    const DataByte *data;
     int          data_len;
-    u8           result_addr;  /* where the answer is stored               */
-    u8           expected;     /* answer the program should give           */
+    u8           result_addr;
+    u8           expected;
+    int          steps;        /* how many instructions it should take */
+    u8           view_start;   /* which part of RAM to show on the right side */
+    int          view_rows;    /* of the trace, and how many rows */
+    const char  *func;         /* name of the recursive function, 0 if none */
 } Program;
 
 extern const Program PROGRAM_ADD;
 extern const Program PROGRAM_MUL;
+extern const Program PROGRAM_FACT;
 
-/* Clear RAM, then write the program's bytes and data into RAM via the bus. */
+/* wipe RAM and write the program + data into it over the bus */
 void program_load(const Program *p, Bus *bus);
 
 #endif
